@@ -1,0 +1,213 @@
+//! XSS-safe HTML renderer, `Lin Cyan Editorial` CSS themes, and 24-bit ANSI renderer.
+
+fun AppendSlice(var dst: List[U8], src: Slice[U8]) {
+	let n = src.Len()
+	var i = 0
+	for i < n {
+		dst.Push(src[i])
+		i += 1
+	}
+}
+
+fun AppendHtmlEscapedSpan(var dst: List[U8], bytes: Slice[U8], start: I64, end: I64) {
+	var i = start
+	for i < end {
+		let b = bytes[i]
+		match b {
+			38 => AppendSlice(var dst, b"&amp;")
+			60 => AppendSlice(var dst, b"&lt;")
+			62 => AppendSlice(var dst, b"&gt;")
+			34 => AppendSlice(var dst, b"&quot;")
+			39 => AppendSlice(var dst, b"&#39;")
+			_ => dst.Push(b)
+		}
+		i += 1
+	}
+}
+
+fun AppendRawSpan(var dst: List[U8], bytes: Slice[U8], start: I64, end: I64) {
+	var i = start
+	for i < end {
+		dst.Push(bytes[i])
+		i += 1
+	}
+}
+
+fun AppendLineNumber(var dst: List[U8], line: I64) {
+	AppendSlice(var dst, b"<span class=\"hl-ln\">")
+	var digits = Array[U8, 20].Zero()
+	var n = line
+	var count = 0
+	if n == 0 {
+		digits[0] = 48
+		count = 1
+	} else {
+		for n > 0 && count < 20 {
+			digits[count] = (48 + n % 10) as U8
+			n = n / 10
+			count += 1
+		}
+	}
+	var i = count - 1
+	for i >= 0 {
+		dst.Push(digits[i])
+		i -= 1
+	}
+	AppendSlice(var dst, b"</span>")
+}
+
+fun HtmlClass(kind: TokenKind) -> Slice[U8] {
+	match kind {
+		.Keyword => b"hl-kw"
+		.Type => b"hl-ty"
+		.String => b"hl-str"
+		.Number => b"hl-num"
+		.Comment => b"hl-com"
+		.Operator => b"hl-op"
+		.Ident => b"hl-id"
+		.Punct => b"hl-punc"
+		.Plain => b""
+	}
+}
+
+fun AnsiPrefix(kind: TokenKind) -> Slice[U8] {
+	// 24-bit ANSI colors derived from `Lin Cyan Editorial` MidnightDark palette.
+	match kind {
+		.Keyword => b"\x1b[38;2;56;189;248m"
+		.Type => b"\x1b[38;2;34;211;238m"
+		.String => b"\x1b[38;2;52;211;153m"
+		.Number => b"\x1b[38;2;251;191;36m"
+		.Comment => b"\x1b[38;2;148;163;184m"
+		.Operator => b"\x1b[38;2;251;113;133m"
+		.Punct => b"\x1b[38;2;203;213;225m"
+		.Ident => b""
+		.Plain => b""
+	}
+}
+
+/// Returns the CSS stylesheet for the selected `Lin Cyan Editorial` theme.
+pub fun ThemeCss(theme: HighlightTheme) -> String {
+	match theme {
+		.LinCyanLight => ".hl.hl-light{background:#FFFFFF;color:#0F172A;border:1px solid #E2E8F0;border-radius:10px;padding:16px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;line-height:1.45;margin:0}\n.hl.hl-light code{background:transparent;font-family:inherit}\n.hl.hl-light .hl-ln{display:inline-block;min-width:2.5em;padding-right:16px;text-align:right;color:#64748B;font-variant-numeric:tabular-nums;user-select:none}\n.hl.hl-light .hl-kw{color:#0EA5E9;font-weight:600}\n.hl.hl-light .hl-ty{color:#06B6D4}\n.hl.hl-light .hl-str{color:#10B981}\n.hl.hl-light .hl-num{color:#F59E0B}\n.hl.hl-light .hl-com{color:#64748B;font-style:italic}\n.hl.hl-light .hl-op{color:#F43F5E}\n.hl.hl-light .hl-id{color:#0F172A}\n.hl.hl-light .hl-punc{color:#64748B}\n.hl-surface{background:#F8FAFC;padding:16px;border-radius:10px}\n"
+		.LinCyanDark => ".hl.hl-dark{background:#0F172A;color:#F1F5F9;border:1px solid #1E293B;border-radius:10px;padding:16px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;line-height:1.45;margin:0}\n.hl.hl-dark code{background:transparent;font-family:inherit}\n.hl.hl-dark .hl-ln{display:inline-block;min-width:2.5em;padding-right:16px;text-align:right;color:#94A3B8;font-variant-numeric:tabular-nums;user-select:none}\n.hl.hl-dark .hl-kw{color:#38BDF8;font-weight:600}\n.hl.hl-dark .hl-ty{color:#22D3EE}\n.hl.hl-dark .hl-str{color:#34D399}\n.hl.hl-dark .hl-num{color:#FBBF24}\n.hl.hl-dark .hl-com{color:#94A3B8;font-style:italic}\n.hl.hl-dark .hl-op{color:#FB7185}\n.hl.hl-dark .hl-id{color:#F1F5F9}\n.hl.hl-dark .hl-punc{color:#94A3B8}\n.hl-surface{background:#0B1220;padding:16px;border-radius:10px}\n"
+	}
+}
+
+fun RenderTokenHtmlNoLineNums(var dst: List[U8], src: String, tok: Token) {
+	let bytes = src.Bytes()
+	let cls = HtmlClass(tok.kind)
+	if cls.Len() == 0 {
+		AppendHtmlEscapedSpan(var dst, bytes, tok.start, tok.end)
+		return
+	}
+	AppendSlice(var dst, b"<span class=\"")
+	AppendSlice(var dst, cls)
+	AppendSlice(var dst, b"\">")
+	AppendHtmlEscapedSpan(var dst, bytes, tok.start, tok.end)
+	AppendSlice(var dst, b"</span>")
+}
+
+fun RenderTokenHtmlWithLineNums(var dst: List[U8], src: String, tok: Token, var line: I64, var atLineStart: Bool) {
+	let bytes = src.Bytes()
+	let cls = HtmlClass(tok.kind)
+	var i = tok.start
+	for i < tok.end {
+		var segEnd = i
+		for segEnd < tok.end && bytes[segEnd] != 10 {
+			segEnd += 1
+		}
+		if segEnd > i {
+			if atLineStart {
+				AppendLineNumber(var dst, line)
+				atLineStart = false
+			}
+			if cls.Len() == 0 {
+				AppendHtmlEscapedSpan(var dst, bytes, i, segEnd)
+			} else {
+				AppendSlice(var dst, b"<span class=\"")
+				AppendSlice(var dst, cls)
+				AppendSlice(var dst, b"\">")
+				AppendHtmlEscapedSpan(var dst, bytes, i, segEnd)
+				AppendSlice(var dst, b"</span>")
+			}
+		}
+		if segEnd < tok.end && bytes[segEnd] == 10 {
+			if atLineStart {
+				AppendLineNumber(var dst, line)
+			}
+			dst.Push(10)
+			line += 1
+			atLineStart = true
+			i = segEnd + 1
+		} else {
+			i = segEnd
+		}
+	}
+}
+
+/// Highlights `src` as XSS-safe HTML wrapped in `<pre class="hl hl-..."><code>...</code></pre>`.
+/// Streams directly from the `@NoGC` scanner into a single output buffer without allocating
+/// an intermediate token list.
+pub fun HighlightHtml(lang: String, src: String, opts: HighlightOptions) -> String ! String {
+	let bytes = src.Bytes()
+	let limitErr = CheckLimit(bytes.Len(), opts.limits)
+	if limitErr.Len() > 0 { return .Err(limitErr) }
+	let normLang = ParseLang(lang.Bytes())
+	let n = bytes.Len()
+	let themeClass = match opts.theme {
+		.LinCyanLight => b"hl-light"
+		.LinCyanDark => b"hl-dark"
+	}
+	var dst = List[U8].WithCapacity(n * 4 + 64)
+	AppendSlice(var dst, b"<pre class=\"hl ")
+	AppendSlice(var dst, themeClass)
+	AppendSlice(var dst, b"\"><code>")
+	var pos = 0
+	if opts.lineNumbers {
+		var line: I64 = 1
+		var atLineStart = true
+		if n == 0 {
+			AppendLineNumber(var dst, 1)
+		} else {
+			for pos < n {
+				let tok = ScanNextToken(normLang, bytes, pos)
+				RenderTokenHtmlWithLineNums(var dst, src, tok, var line, var atLineStart)
+				pos = tok.end
+			}
+		}
+	} else {
+		for pos < n {
+			let tok = ScanNextToken(normLang, bytes, pos)
+			RenderTokenHtmlNoLineNums(var dst, src, tok)
+			pos = tok.end
+		}
+	}
+	AppendSlice(var dst, b"</code></pre>")
+	.Ok(String.FromBytes(dst.AsSlice()))
+}
+
+/// Highlights `src` using 24-bit ANSI escape sequences.
+/// When `noColor` is `true`, returns `src` unmodified with zero `\x1b[` sequences.
+pub fun HighlightAnsi(lang: String, src: String, noColor: Bool) -> String ! String {
+	let bytes = src.Bytes()
+	let limitErr = CheckLimit(bytes.Len(), HighlightLimits{})
+	if limitErr.Len() > 0 { return .Err(limitErr) }
+	if noColor || bytes.Len() == 0 { return .Ok(src) }
+	let normLang = ParseLang(lang.Bytes())
+	let n = bytes.Len()
+	var dst = List[U8].WithCapacity(n * 2 + 32)
+	var pos = 0
+	for pos < n {
+		let tok = ScanNextToken(normLang, bytes, pos)
+		let prefix = AnsiPrefix(tok.kind)
+		if prefix.Len() == 0 {
+			AppendRawSpan(var dst, bytes, tok.start, tok.end)
+		} else {
+			AppendSlice(var dst, prefix)
+			AppendRawSpan(var dst, bytes, tok.start, tok.end)
+			AppendSlice(var dst, b"\x1b[0m")
+		}
+		pos = tok.end
+	}
+	.Ok(String.FromBytes(dst.AsSlice()))
+}

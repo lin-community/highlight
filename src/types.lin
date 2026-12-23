@@ -1,0 +1,128 @@
+//! Public types, options, and language identifier parsing for `highlight`.
+
+/// Lexical token category emitted by the syntax highlighter.
+pub enum TokenKind {
+	Plain
+	Keyword
+	Type
+	String
+	Number
+	Comment
+	Operator
+	Ident
+	Punct
+}
+
+/// Built-in `Lin Cyan Editorial` CSS color theme presets.
+pub enum HighlightTheme {
+	LinCyanLight
+	LinCyanDark
+}
+
+/// Hard resource limits enforced before tokenization or rendering.
+pub struct HighlightLimits {
+	pub maxBytes: I64 = 1048576
+}
+
+/// Half-open byte span `[start, end)` inside the input source string.
+pub struct Token {
+	pub kind: TokenKind
+	pub start: I64
+	pub end: I64
+}
+
+/// Rendering options for HTML syntax highlighting.
+pub struct HighlightOptions {
+	pub theme: HighlightTheme = .LinCyanLight
+	pub lineNumbers: Bool = false
+	pub limits: HighlightLimits = HighlightLimits{}
+}
+
+/// Internal normalized language selector.
+enum Lang {
+	Plain
+	Lin
+	Rust
+	Go
+	Ts
+	Python
+	Json
+	Toml
+	Yaml
+	Sql
+	Bash
+}
+
+@NoGC
+fun AsciiLower(b: U8) -> U8 {
+	if b >= 65 && b <= 90 { return b + 32 }
+	b
+}
+
+@NoGC
+fun SliceEqLower(src: Slice[U8], lit: Slice[U8]) -> Bool {
+	let n = src.Len()
+	if n != lit.Len() { return false }
+	var i = 0
+	for i < n {
+		if AsciiLower(src[i]) != lit[i] { return false }
+		i += 1
+	}
+	true
+}
+
+/// Normalizes a language tag (case-insensitive, with common aliases).
+/// Unknown or empty tags fall back to `Lang.Plain` so callers like `markdown`
+/// and `ssg` still receive XSS-safe escaped HTML.
+@NoGC
+fun ParseLang(lang: Slice[U8]) -> Lang {
+	match lang.Len() {
+		2 => {
+			if SliceEqLower(lang, b"go") { return .Go }
+			if SliceEqLower(lang, b"ts") { return .Ts }
+			if SliceEqLower(lang, b"js") { return .Ts }
+			if SliceEqLower(lang, b"py") { return .Python }
+			if SliceEqLower(lang, b"sh") { return .Bash }
+			if SliceEqLower(lang, b"rs") { return .Rust }
+		}
+		3 => {
+			if SliceEqLower(lang, b"lin") { return .Lin }
+			if SliceEqLower(lang, b"sql") { return .Sql }
+			if SliceEqLower(lang, b"tsx") { return .Ts }
+			if SliceEqLower(lang, b"jsx") { return .Ts }
+			if SliceEqLower(lang, b"yml") { return .Yaml }
+			if SliceEqLower(lang, b"zsh") { return .Bash }
+		}
+		4 => {
+			if SliceEqLower(lang, b"rust") { return .Rust }
+			if SliceEqLower(lang, b"json") { return .Json }
+			if SliceEqLower(lang, b"toml") { return .Toml }
+			if SliceEqLower(lang, b"yaml") { return .Yaml }
+			if SliceEqLower(lang, b"bash") { return .Bash }
+		}
+		5 => {
+			if SliceEqLower(lang, b"shell") { return .Bash }
+			if SliceEqLower(lang, b"jsonc") { return .Json }
+		}
+		6 => {
+			if SliceEqLower(lang, b"python") { return .Python }
+			if SliceEqLower(lang, b"golang") { return .Go }
+		}
+		10 => {
+			if SliceEqLower(lang, b"typescript") { return .Ts }
+			if SliceEqLower(lang, b"javascript") { return .Ts }
+		}
+		_ => {}
+	}
+	.Plain
+}
+
+fun CheckLimit(len: I64, limits: HighlightLimits) -> String {
+	if limits.maxBytes < 0 {
+		return "highlight limit maxBytes must be non-negative"
+	}
+	if len > limits.maxBytes {
+		return "input exceeds highlight maxBytes limit (" + len.ToString() + " > " + limits.maxBytes.ToString() + ")"
+	}
+	""
+}

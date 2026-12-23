@@ -1,0 +1,50 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+
+fun BuildSample(unit: String, targetBytes: I64) -> String {
+	let ub = unit.Bytes()
+	var buf = List[U8].WithCapacity(targetBytes + ub.Len())
+	for buf.Len() < targetBytes {
+		var i = 0
+		for i < ub.Len() {
+			buf.Push(ub[i])
+			i += 1
+		}
+	}
+	String.FromBytes(buf.AsSlice())
+}
+
+@Bench
+fun BenchTokenizeLin2KB(b: ^testing.Bench) {
+	let unit = "pub fun Sum(xs: Slice[I64]) -> I64 {\n\t// single-pass loop\n\tvar total: I64 = 0\n\tlet tag = \"ok\"\n\tvar i = 0\n\tfor i < xs.Len() {\n\t\ttotal += xs[i]\n\t\ti += 1\n\t}\n\ttotal\n}\n"
+	let sample = BuildSample(unit, 2048)
+	b.SetBytes(sample.Bytes().Len())
+	b.Iter(() => { b.Keep(Tokenize("lin", sample)) })
+}
+
+@Bench
+fun BenchHighlightHtmlLin(b: ^testing.Bench) {
+	let unit = "pub fun Render(name: String, count: I64) -> String {\n\t/* nested /* block */ comment */\n\tif count >= 10 { return \"<tag>\" + name }\n\t\"empty\"\n}\n"
+	let sample = BuildSample(unit, 2048)
+	let opts = HighlightOptions{ theme: .LinCyanLight; lineNumbers: false }
+	b.SetBytes(sample.Bytes().Len())
+	b.Iter(() => { b.Keep(HighlightHtml("lin", sample, opts)) })
+}
+
+@Bench
+fun BenchHighlightAnsiJson(b: ^testing.Bench) {
+	let unit = "{\"id\": 1024, \"service\": \"highlight\", \"ok\": true, \"ratio\": 0.985, \"err\": null, \"tags\": [\"lin\", \"ansi\"]}\n"
+	let sample = BuildSample(unit, 2048)
+	b.SetBytes(sample.Bytes().Len())
+	b.Iter(() => { b.Keep(HighlightAnsi("json", sample, false)) })
+}
+
+@Bench
+fun BenchHighlightPython2KB(b: ^testing.Bench) {
+	let unit = "# compute score\ndef score(items: list, factor: float = 1.5) -> float:\n    \"\"\"Aggregate weighted items.\"\"\"\n    total = 0.0\n    for x in items:\n        total += x * factor\n    return total if total > 0 else 0.0\n"
+	let sample = BuildSample(unit, 2048)
+	let opts = HighlightOptions{ theme: .LinCyanDark; lineNumbers: true }
+	b.SetBytes(sample.Bytes().Len())
+	b.Iter(() => { b.Keep(HighlightHtml("python", sample, opts)) })
+}

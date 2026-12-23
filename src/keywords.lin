@@ -1,0 +1,476 @@
+//! Zero-allocation `@NoGC` keyword and built-in type classifiers for all 10 languages.
+
+@NoGC
+fun SpanEq(bytes: Slice[U8], start: I64, end: I64, lit: Slice[U8]) -> Bool {
+	let n = end - start
+	if n != lit.Len() { return false }
+	var i = 0
+	for i < n {
+		if bytes[start + i] != lit[i] { return false }
+		i += 1
+	}
+	true
+}
+
+@NoGC
+fun SpanEqLower(bytes: Slice[U8], start: I64, end: I64, lit: Slice[U8]) -> Bool {
+	let n = end - start
+	if n != lit.Len() { return false }
+	var i = 0
+	for i < n {
+		if AsciiLower(bytes[start + i]) != lit[i] { return false }
+		i += 1
+	}
+	true
+}
+
+@NoGC
+fun ClassifyLin(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
+	match end - start {
+		2 => {
+			if SpanEq(bytes, start, end, b"as") || SpanEq(bytes, start, end, b"if") || SpanEq(bytes, start, end, b"in") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"I8") || SpanEq(bytes, start, end, b"U8") {
+				return .Type
+			}
+		}
+		3 => {
+			if SpanEq(bytes, start, end, b"pub") || SpanEq(bytes, start, end, b"fun") || SpanEq(bytes, start, end, b"let") || SpanEq(bytes, start, end, b"var") || SpanEq(bytes, start, end, b"for") || SpanEq(bytes, start, end, b"box") || SpanEq(bytes, start, end, b"try") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"I16") || SpanEq(bytes, start, end, b"I32") || SpanEq(bytes, start, end, b"I64") || SpanEq(bytes, start, end, b"U16") || SpanEq(bytes, start, end, b"U32") || SpanEq(bytes, start, end, b"U64") || SpanEq(bytes, start, end, b"F32") || SpanEq(bytes, start, end, b"F64") || SpanEq(bytes, start, end, b"Map") || SpanEq(bytes, start, end, b"Set") || SpanEq(bytes, start, end, b"Any") {
+				return .Type
+			}
+		}
+		4 => {
+			if SpanEq(bytes, start, end, b"enum") || SpanEq(bytes, start, end, b"impl") || SpanEq(bytes, start, end, b"type") || SpanEq(bytes, start, end, b"else") || SpanEq(bytes, start, end, b"true") || SpanEq(bytes, start, end, b"null") || SpanEq(bytes, start, end, b"self") || SpanEq(bytes, start, end, b"Self") || SpanEq(bytes, start, end, b"test") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"I128") || SpanEq(bytes, start, end, b"U128") || SpanEq(bytes, start, end, b"Bool") || SpanEq(bytes, start, end, b"Char") || SpanEq(bytes, start, end, b"Unit") || SpanEq(bytes, start, end, b"List") {
+				return .Type
+			}
+		}
+		5 => {
+			if SpanEq(bytes, start, end, b"const") || SpanEq(bytes, start, end, b"trait") || SpanEq(bytes, start, end, b"match") || SpanEq(bytes, start, end, b"break") || SpanEq(bytes, start, end, b"defer") || SpanEq(bytes, start, end, b"spawn") || SpanEq(bytes, start, end, b"false") || SpanEq(bytes, start, end, b"where") || SpanEq(bytes, start, end, b"async") || SpanEq(bytes, start, end, b"await") || SpanEq(bytes, start, end, b"catch") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"Bytes") || SpanEq(bytes, start, end, b"Slice") || SpanEq(bytes, start, end, b"Array") || SpanEq(bytes, start, end, b"Never") {
+				return .Type
+			}
+		}
+		6 => {
+			if SpanEq(bytes, start, end, b"struct") || SpanEq(bytes, start, end, b"import") || SpanEq(bytes, start, end, b"return") || SpanEq(bytes, start, end, b"unsafe") || SpanEq(bytes, start, end, b"extern") || SpanEq(bytes, start, end, b"module") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"String") || SpanEq(bytes, start, end, b"Option") || SpanEq(bytes, start, end, b"Result") {
+				return .Type
+			}
+		}
+		7 => {
+			if SpanEq(bytes, start, end, b"Channel") { return .Type }
+		}
+		8 => {
+			if SpanEq(bytes, start, end, b"continue") { return .Keyword }
+		}
+		_ => {}
+	}
+	.Ident
+}
+
+@NoGC
+fun ClassifyRust(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
+	match end - start {
+		2 => {
+			if SpanEq(bytes, start, end, b"fn") || SpanEq(bytes, start, end, b"if") || SpanEq(bytes, start, end, b"in") || SpanEq(bytes, start, end, b"as") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"i8") || SpanEq(bytes, start, end, b"u8") {
+				return .Type
+			}
+		}
+		3 => {
+			if SpanEq(bytes, start, end, b"let") || SpanEq(bytes, start, end, b"mut") || SpanEq(bytes, start, end, b"use") || SpanEq(bytes, start, end, b"mod") || SpanEq(bytes, start, end, b"pub") || SpanEq(bytes, start, end, b"for") || SpanEq(bytes, start, end, b"ref") || SpanEq(bytes, start, end, b"dyn") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"i16") || SpanEq(bytes, start, end, b"i32") || SpanEq(bytes, start, end, b"i64") || SpanEq(bytes, start, end, b"u16") || SpanEq(bytes, start, end, b"u32") || SpanEq(bytes, start, end, b"u64") || SpanEq(bytes, start, end, b"f32") || SpanEq(bytes, start, end, b"f64") || SpanEq(bytes, start, end, b"str") || SpanEq(bytes, start, end, b"Vec") || SpanEq(bytes, start, end, b"Box") || SpanEq(bytes, start, end, b"Arc") {
+				return .Type
+			}
+		}
+		4 => {
+			if SpanEq(bytes, start, end, b"enum") || SpanEq(bytes, start, end, b"impl") || SpanEq(bytes, start, end, b"type") || SpanEq(bytes, start, end, b"self") || SpanEq(bytes, start, end, b"Self") || SpanEq(bytes, start, end, b"else") || SpanEq(bytes, start, end, b"loop") || SpanEq(bytes, start, end, b"move") || SpanEq(bytes, start, end, b"true") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"i128") || SpanEq(bytes, start, end, b"u128") || SpanEq(bytes, start, end, b"bool") || SpanEq(bytes, start, end, b"char") {
+				return .Type
+			}
+		}
+		5 => {
+			if SpanEq(bytes, start, end, b"const") || SpanEq(bytes, start, end, b"trait") || SpanEq(bytes, start, end, b"crate") || SpanEq(bytes, start, end, b"super") || SpanEq(bytes, start, end, b"match") || SpanEq(bytes, start, end, b"while") || SpanEq(bytes, start, end, b"break") || SpanEq(bytes, start, end, b"async") || SpanEq(bytes, start, end, b"await") || SpanEq(bytes, start, end, b"where") || SpanEq(bytes, start, end, b"false") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"isize") || SpanEq(bytes, start, end, b"usize") || SpanEq(bytes, start, end, b"Slice") {
+				return .Type
+			}
+		}
+		6 => {
+			if SpanEq(bytes, start, end, b"static") || SpanEq(bytes, start, end, b"struct") || SpanEq(bytes, start, end, b"return") || SpanEq(bytes, start, end, b"unsafe") || SpanEq(bytes, start, end, b"extern") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"String") || SpanEq(bytes, start, end, b"Option") || SpanEq(bytes, start, end, b"Result") {
+				return .Type
+			}
+		}
+		7 => {
+			if SpanEq(bytes, start, end, b"HashMap") { return .Type }
+		}
+		8 => {
+			if SpanEq(bytes, start, end, b"continue") { return .Keyword }
+			if SpanEq(bytes, start, end, b"BTreeMap") { return .Type }
+		}
+		_ => {}
+	}
+	.Ident
+}
+
+@NoGC
+fun ClassifyGo(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
+	match end - start {
+		2 => {
+			if SpanEq(bytes, start, end, b"if") || SpanEq(bytes, start, end, b"go") {
+				return .Keyword
+			}
+		}
+		3 => {
+			if SpanEq(bytes, start, end, b"var") || SpanEq(bytes, start, end, b"map") || SpanEq(bytes, start, end, b"for") || SpanEq(bytes, start, end, b"nil") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"int") || SpanEq(bytes, start, end, b"any") {
+				return .Type
+			}
+		}
+		4 => {
+			if SpanEq(bytes, start, end, b"func") || SpanEq(bytes, start, end, b"type") || SpanEq(bytes, start, end, b"chan") || SpanEq(bytes, start, end, b"else") || SpanEq(bytes, start, end, b"case") || SpanEq(bytes, start, end, b"goto") || SpanEq(bytes, start, end, b"true") || SpanEq(bytes, start, end, b"iota") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"int8") || SpanEq(bytes, start, end, b"uint") || SpanEq(bytes, start, end, b"bool") || SpanEq(bytes, start, end, b"byte") || SpanEq(bytes, start, end, b"rune") {
+				return .Type
+			}
+		}
+		5 => {
+			if SpanEq(bytes, start, end, b"const") || SpanEq(bytes, start, end, b"range") || SpanEq(bytes, start, end, b"break") || SpanEq(bytes, start, end, b"defer") || SpanEq(bytes, start, end, b"false") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"int16") || SpanEq(bytes, start, end, b"int32") || SpanEq(bytes, start, end, b"int64") || SpanEq(bytes, start, end, b"uint8") || SpanEq(bytes, start, end, b"error") {
+				return .Type
+			}
+		}
+		6 => {
+			if SpanEq(bytes, start, end, b"import") || SpanEq(bytes, start, end, b"struct") || SpanEq(bytes, start, end, b"switch") || SpanEq(bytes, start, end, b"return") || SpanEq(bytes, start, end, b"select") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"uint16") || SpanEq(bytes, start, end, b"uint32") || SpanEq(bytes, start, end, b"uint64") || SpanEq(bytes, start, end, b"string") {
+				return .Type
+			}
+		}
+		7 => {
+			if SpanEq(bytes, start, end, b"package") || SpanEq(bytes, start, end, b"default") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"uintptr") || SpanEq(bytes, start, end, b"float32") || SpanEq(bytes, start, end, b"float64") {
+				return .Type
+			}
+		}
+		8 => {
+			if SpanEq(bytes, start, end, b"continue") { return .Keyword }
+		}
+		9 => {
+			if SpanEq(bytes, start, end, b"interface") { return .Keyword }
+			if SpanEq(bytes, start, end, b"complex64") { return .Type }
+		}
+		10 => {
+			if SpanEq(bytes, start, end, b"complex128") { return .Type }
+		}
+		11 => {
+			if SpanEq(bytes, start, end, b"fallthrough") { return .Keyword }
+		}
+		_ => {}
+	}
+	.Ident
+}
+
+@NoGC
+fun ClassifyTs(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
+	match end - start {
+		2 => {
+			if SpanEq(bytes, start, end, b"as") || SpanEq(bytes, start, end, b"if") || SpanEq(bytes, start, end, b"do") || SpanEq(bytes, start, end, b"of") || SpanEq(bytes, start, end, b"in") {
+				return .Keyword
+			}
+		}
+		3 => {
+			if SpanEq(bytes, start, end, b"let") || SpanEq(bytes, start, end, b"var") || SpanEq(bytes, start, end, b"for") || SpanEq(bytes, start, end, b"try") || SpanEq(bytes, start, end, b"new") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"any") || SpanEq(bytes, start, end, b"Map") || SpanEq(bytes, start, end, b"Set") {
+				return .Type
+			}
+		}
+		4 => {
+			if SpanEq(bytes, start, end, b"type") || SpanEq(bytes, start, end, b"enum") || SpanEq(bytes, start, end, b"from") || SpanEq(bytes, start, end, b"else") || SpanEq(bytes, start, end, b"case") || SpanEq(bytes, start, end, b"this") || SpanEq(bytes, start, end, b"true") || SpanEq(bytes, start, end, b"null") || SpanEq(bytes, start, end, b"void") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"Date") { return .Type }
+		}
+		5 => {
+			if SpanEq(bytes, start, end, b"const") || SpanEq(bytes, start, end, b"class") || SpanEq(bytes, start, end, b"while") || SpanEq(bytes, start, end, b"break") || SpanEq(bytes, start, end, b"catch") || SpanEq(bytes, start, end, b"throw") || SpanEq(bytes, start, end, b"super") || SpanEq(bytes, start, end, b"async") || SpanEq(bytes, start, end, b"await") || SpanEq(bytes, start, end, b"yield") || SpanEq(bytes, start, end, b"keyof") || SpanEq(bytes, start, end, b"false") || SpanEq(bytes, start, end, b"never") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"Array") || SpanEq(bytes, start, end, b"Error") {
+				return .Type
+			}
+		}
+		6 => {
+			if SpanEq(bytes, start, end, b"import") || SpanEq(bytes, start, end, b"export") || SpanEq(bytes, start, end, b"switch") || SpanEq(bytes, start, end, b"return") || SpanEq(bytes, start, end, b"typeof") || SpanEq(bytes, start, end, b"public") || SpanEq(bytes, start, end, b"static") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"string") || SpanEq(bytes, start, end, b"number") || SpanEq(bytes, start, end, b"bigint") || SpanEq(bytes, start, end, b"symbol") || SpanEq(bytes, start, end, b"object") || SpanEq(bytes, start, end, b"Record") || SpanEq(bytes, start, end, b"RegExp") {
+				return .Type
+			}
+		}
+		7 => {
+			if SpanEq(bytes, start, end, b"default") || SpanEq(bytes, start, end, b"finally") || SpanEq(bytes, start, end, b"extends") || SpanEq(bytes, start, end, b"private") || SpanEq(bytes, start, end, b"declare") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"boolean") || SpanEq(bytes, start, end, b"unknown") || SpanEq(bytes, start, end, b"Promise") || SpanEq(bytes, start, end, b"Partial") {
+				return .Type
+			}
+		}
+		8 => {
+			if SpanEq(bytes, start, end, b"function") || SpanEq(bytes, start, end, b"continue") || SpanEq(bytes, start, end, b"readonly") || SpanEq(bytes, start, end, b"abstract") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"Readonly") || SpanEq(bytes, start, end, b"Required") {
+				return .Type
+			}
+		}
+		9 => {
+			if SpanEq(bytes, start, end, b"interface") || SpanEq(bytes, start, end, b"namespace") || SpanEq(bytes, start, end, b"protected") || SpanEq(bytes, start, end, b"satisfies") || SpanEq(bytes, start, end, b"undefined") {
+				return .Keyword
+			}
+		}
+		10 => {
+			if SpanEq(bytes, start, end, b"instanceof") || SpanEq(bytes, start, end, b"implements") {
+				return .Keyword
+			}
+		}
+		_ => {}
+	}
+	.Ident
+}
+
+@NoGC
+fun ClassifyPython(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
+	match end - start {
+		2 => {
+			if SpanEq(bytes, start, end, b"as") || SpanEq(bytes, start, end, b"if") || SpanEq(bytes, start, end, b"in") || SpanEq(bytes, start, end, b"is") || SpanEq(bytes, start, end, b"or") {
+				return .Keyword
+			}
+		}
+		3 => {
+			if SpanEq(bytes, start, end, b"def") || SpanEq(bytes, start, end, b"for") || SpanEq(bytes, start, end, b"not") || SpanEq(bytes, start, end, b"and") || SpanEq(bytes, start, end, b"try") || SpanEq(bytes, start, end, b"del") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"int") || SpanEq(bytes, start, end, b"str") || SpanEq(bytes, start, end, b"set") || SpanEq(bytes, start, end, b"Any") || SpanEq(bytes, start, end, b"Set") {
+				return .Type
+			}
+		}
+		4 => {
+			if SpanEq(bytes, start, end, b"from") || SpanEq(bytes, start, end, b"elif") || SpanEq(bytes, start, end, b"else") || SpanEq(bytes, start, end, b"pass") || SpanEq(bytes, start, end, b"with") || SpanEq(bytes, start, end, b"case") || SpanEq(bytes, start, end, b"True") || SpanEq(bytes, start, end, b"None") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"bool") || SpanEq(bytes, start, end, b"list") || SpanEq(bytes, start, end, b"dict") || SpanEq(bytes, start, end, b"type") || SpanEq(bytes, start, end, b"List") || SpanEq(bytes, start, end, b"Dict") {
+				return .Type
+			}
+		}
+		5 => {
+			if SpanEq(bytes, start, end, b"class") || SpanEq(bytes, start, end, b"while") || SpanEq(bytes, start, end, b"break") || SpanEq(bytes, start, end, b"yield") || SpanEq(bytes, start, end, b"raise") || SpanEq(bytes, start, end, b"async") || SpanEq(bytes, start, end, b"await") || SpanEq(bytes, start, end, b"match") || SpanEq(bytes, start, end, b"False") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"float") || SpanEq(bytes, start, end, b"bytes") || SpanEq(bytes, start, end, b"tuple") || SpanEq(bytes, start, end, b"range") || SpanEq(bytes, start, end, b"Tuple") || SpanEq(bytes, start, end, b"Union") {
+				return .Type
+			}
+		}
+		6 => {
+			if SpanEq(bytes, start, end, b"import") || SpanEq(bytes, start, end, b"return") || SpanEq(bytes, start, end, b"lambda") || SpanEq(bytes, start, end, b"except") || SpanEq(bytes, start, end, b"assert") || SpanEq(bytes, start, end, b"global") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"object") { return .Type }
+		}
+		7 => {
+			if SpanEq(bytes, start, end, b"finally") { return .Keyword }
+			if SpanEq(bytes, start, end, b"complex") { return .Type }
+		}
+		8 => {
+			if SpanEq(bytes, start, end, b"continue") || SpanEq(bytes, start, end, b"nonlocal") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"Optional") || SpanEq(bytes, start, end, b"Callable") {
+				return .Type
+			}
+		}
+		9 => {
+			if SpanEq(bytes, start, end, b"bytearray") || SpanEq(bytes, start, end, b"frozenset") {
+				return .Type
+			}
+		}
+		_ => {}
+	}
+	.Ident
+}
+
+@NoGC
+fun ClassifySql(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
+	match end - start {
+		2 => {
+			if SpanEqLower(bytes, start, end, b"on") || SpanEqLower(bytes, start, end, b"as") || SpanEqLower(bytes, start, end, b"or") || SpanEqLower(bytes, start, end, b"is") || SpanEqLower(bytes, start, end, b"in") || SpanEqLower(bytes, start, end, b"by") {
+				return .Keyword
+			}
+		}
+		3 => {
+			if SpanEqLower(bytes, start, end, b"set") || SpanEqLower(bytes, start, end, b"and") || SpanEqLower(bytes, start, end, b"not") || SpanEqLower(bytes, start, end, b"all") || SpanEqLower(bytes, start, end, b"end") || SpanEqLower(bytes, start, end, b"key") || SpanEqLower(bytes, start, end, b"asc") {
+				return .Keyword
+			}
+			if SpanEqLower(bytes, start, end, b"int") { return .Type }
+		}
+		4 => {
+			if SpanEqLower(bytes, start, end, b"from") || SpanEqLower(bytes, start, end, b"into") || SpanEqLower(bytes, start, end, b"drop") || SpanEqLower(bytes, start, end, b"view") || SpanEqLower(bytes, start, end, b"join") || SpanEqLower(bytes, start, end, b"left") || SpanEqLower(bytes, start, end, b"full") || SpanEqLower(bytes, start, end, b"null") || SpanEqLower(bytes, start, end, b"like") || SpanEqLower(bytes, start, end, b"case") || SpanEqLower(bytes, start, end, b"when") || SpanEqLower(bytes, start, end, b"then") || SpanEqLower(bytes, start, end, b"else") || SpanEqLower(bytes, start, end, b"with") || SpanEqLower(bytes, start, end, b"desc") || SpanEqLower(bytes, start, end, b"true") {
+				return .Keyword
+			}
+			if SpanEqLower(bytes, start, end, b"real") || SpanEqLower(bytes, start, end, b"char") || SpanEqLower(bytes, start, end, b"text") || SpanEqLower(bytes, start, end, b"blob") || SpanEqLower(bytes, start, end, b"bool") || SpanEqLower(bytes, start, end, b"date") || SpanEqLower(bytes, start, end, b"time") || SpanEqLower(bytes, start, end, b"uuid") || SpanEqLower(bytes, start, end, b"json") {
+				return .Type
+			}
+		}
+		5 => {
+			if SpanEqLower(bytes, start, end, b"where") || SpanEqLower(bytes, start, end, b"alter") || SpanEqLower(bytes, start, end, b"table") || SpanEqLower(bytes, start, end, b"index") || SpanEqLower(bytes, start, end, b"inner") || SpanEqLower(bytes, start, end, b"right") || SpanEqLower(bytes, start, end, b"outer") || SpanEqLower(bytes, start, end, b"cross") || SpanEqLower(bytes, start, end, b"ilike") || SpanEqLower(bytes, start, end, b"order") || SpanEqLower(bytes, start, end, b"group") || SpanEqLower(bytes, start, end, b"limit") || SpanEqLower(bytes, start, end, b"union") || SpanEqLower(bytes, start, end, b"check") || SpanEqLower(bytes, start, end, b"begin") || SpanEqLower(bytes, start, end, b"false") {
+				return .Keyword
+			}
+			if SpanEqLower(bytes, start, end, b"float") || SpanEqLower(bytes, start, end, b"bytea") || SpanEqLower(bytes, start, end, b"jsonb") {
+				return .Type
+			}
+		}
+		6 => {
+			if SpanEqLower(bytes, start, end, b"select") || SpanEqLower(bytes, start, end, b"insert") || SpanEqLower(bytes, start, end, b"values") || SpanEqLower(bytes, start, end, b"update") || SpanEqLower(bytes, start, end, b"delete") || SpanEqLower(bytes, start, end, b"create") || SpanEqLower(bytes, start, end, b"schema") || SpanEqLower(bytes, start, end, b"exists") || SpanEqLower(bytes, start, end, b"having") || SpanEqLower(bytes, start, end, b"offset") || SpanEqLower(bytes, start, end, b"unique") || SpanEqLower(bytes, start, end, b"commit") {
+				return .Keyword
+			}
+			if SpanEqLower(bytes, start, end, b"bigint") || SpanEqLower(bytes, start, end, b"serial") || SpanEqLower(bytes, start, end, b"double") {
+				return .Type
+			}
+		}
+		7 => {
+			if SpanEqLower(bytes, start, end, b"between") || SpanEqLower(bytes, start, end, b"primary") || SpanEqLower(bytes, start, end, b"foreign") || SpanEqLower(bytes, start, end, b"default") {
+				return .Keyword
+			}
+			if SpanEqLower(bytes, start, end, b"integer") || SpanEqLower(bytes, start, end, b"tinyint") || SpanEqLower(bytes, start, end, b"decimal") || SpanEqLower(bytes, start, end, b"numeric") || SpanEqLower(bytes, start, end, b"varchar") || SpanEqLower(bytes, start, end, b"boolean") {
+				return .Type
+			}
+		}
+		8 => {
+			if SpanEqLower(bytes, start, end, b"database") || SpanEqLower(bytes, start, end, b"distinct") || SpanEqLower(bytes, start, end, b"rollback") {
+				return .Keyword
+			}
+			if SpanEqLower(bytes, start, end, b"smallint") { return .Type }
+		}
+		9 => {
+			if SpanEqLower(bytes, start, end, b"returning") { return .Keyword }
+			if SpanEqLower(bytes, start, end, b"bigserial") || SpanEqLower(bytes, start, end, b"timestamp") {
+				return .Type
+			}
+		}
+		10 => {
+			if SpanEqLower(bytes, start, end, b"references") || SpanEqLower(bytes, start, end, b"constraint") {
+				return .Keyword
+			}
+		}
+		11 => {
+			if SpanEqLower(bytes, start, end, b"transaction") { return .Keyword }
+			if SpanEqLower(bytes, start, end, b"timestamptz") { return .Type }
+		}
+		_ => {}
+	}
+	.Ident
+}
+
+@NoGC
+fun ClassifyBash(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
+	match end - start {
+		2 => {
+			if SpanEq(bytes, start, end, b"if") || SpanEq(bytes, start, end, b"fi") || SpanEq(bytes, start, end, b"in") || SpanEq(bytes, start, end, b"do") || SpanEq(bytes, start, end, b"cd") {
+				return .Keyword
+			}
+		}
+		3 => {
+			if SpanEq(bytes, start, end, b"for") || SpanEq(bytes, start, end, b"set") || SpanEq(bytes, start, end, b"pwd") {
+				return .Keyword
+			}
+		}
+		4 => {
+			if SpanEq(bytes, start, end, b"then") || SpanEq(bytes, start, end, b"elif") || SpanEq(bytes, start, end, b"else") || SpanEq(bytes, start, end, b"done") || SpanEq(bytes, start, end, b"case") || SpanEq(bytes, start, end, b"esac") || SpanEq(bytes, start, end, b"time") || SpanEq(bytes, start, end, b"exit") || SpanEq(bytes, start, end, b"trap") || SpanEq(bytes, start, end, b"eval") || SpanEq(bytes, start, end, b"exec") || SpanEq(bytes, start, end, b"true") || SpanEq(bytes, start, end, b"echo") || SpanEq(bytes, start, end, b"test") {
+				return .Keyword
+			}
+		}
+		5 => {
+			if SpanEq(bytes, start, end, b"while") || SpanEq(bytes, start, end, b"until") || SpanEq(bytes, start, end, b"local") || SpanEq(bytes, start, end, b"unset") || SpanEq(bytes, start, end, b"break") || SpanEq(bytes, start, end, b"shift") || SpanEq(bytes, start, end, b"false") || SpanEq(bytes, start, end, b"shopt") {
+				return .Keyword
+			}
+		}
+		6 => {
+			if SpanEq(bytes, start, end, b"select") || SpanEq(bytes, start, end, b"export") || SpanEq(bytes, start, end, b"return") || SpanEq(bytes, start, end, b"source") || SpanEq(bytes, start, end, b"printf") {
+				return .Keyword
+			}
+		}
+		7 => {
+			if SpanEq(bytes, start, end, b"declare") || SpanEq(bytes, start, end, b"typeset") {
+				return .Keyword
+			}
+		}
+		8 => {
+			if SpanEq(bytes, start, end, b"function") || SpanEq(bytes, start, end, b"readonly") || SpanEq(bytes, start, end, b"continue") {
+				return .Keyword
+			}
+		}
+		_ => {}
+	}
+	.Ident
+}
+
+@NoGC
+fun ClassifyWord(lang: Lang, bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
+	match lang {
+		.Lin => ClassifyLin(bytes, start, end)
+		.Rust => ClassifyRust(bytes, start, end)
+		.Go => ClassifyGo(bytes, start, end)
+		.Ts => ClassifyTs(bytes, start, end)
+		.Python => ClassifyPython(bytes, start, end)
+		.Json => {
+			if SpanEq(bytes, start, end, b"true") || SpanEq(bytes, start, end, b"false") || SpanEq(bytes, start, end, b"null") {
+				return .Keyword
+			}
+			.Ident
+		}
+		.Toml => {
+			if SpanEq(bytes, start, end, b"true") || SpanEq(bytes, start, end, b"false") {
+				return .Keyword
+			}
+			.Ident
+		}
+		.Yaml => {
+			if SpanEqLower(bytes, start, end, b"true") || SpanEqLower(bytes, start, end, b"false") || SpanEqLower(bytes, start, end, b"null") || SpanEqLower(bytes, start, end, b"yes") || SpanEqLower(bytes, start, end, b"no") {
+				return .Keyword
+			}
+			.Ident
+		}
+		.Sql => ClassifySql(bytes, start, end)
+		.Bash => ClassifyBash(bytes, start, end)
+		.Plain => .Plain
+	}
+}
