@@ -44,7 +44,7 @@ fun HasTokenTextAndKind(src: String, tokens: List[Token], wantText: String, want
 fun AssertRoundTrip(t: ^testing.Test, lang: String, src: String) {
 	let res = Tokenize(lang, src)
 	match res {
-		.Err(e) => t.Fail("Tokenize failed for " + lang + ": " + e)
+		.Err(e) => t.Fail("Tokenize failed for " + lang + ": " + e.ToString())
 		.Ok(tokens) => {
 			let bytes = src.Bytes()
 			let n = bytes.Len()
@@ -78,7 +78,7 @@ fun MustTokenize(t: ^testing.Test, lang: String, src: String) -> List[Token] {
 	match Tokenize(lang, src) {
 		.Ok(tokens) => tokens
 		.Err(e) => {
-			t.Fail("Tokenize failed: " + e)
+			t.Fail("Tokenize failed: " + e.ToString())
 			List[Token].New()
 		}
 	}
@@ -88,7 +88,7 @@ fun MustHtml(t: ^testing.Test, lang: String, src: String, opts: HighlightOptions
 	match HighlightHtml(lang, src, opts) {
 		.Ok(s) => s
 		.Err(e) => {
-			t.Fail("HighlightHtml failed: " + e)
+			t.Fail("HighlightHtml failed: " + e.ToString())
 			""
 		}
 	}
@@ -98,7 +98,7 @@ fun MustAnsi(t: ^testing.Test, lang: String, src: String, noColor: Bool) -> Stri
 	match HighlightAnsi(lang, src, noColor) {
 		.Ok(s) => s
 		.Err(e) => {
-			t.Fail("HighlightAnsi failed: " + e)
+			t.Fail("HighlightAnsi failed: " + e.ToString())
 			""
 		}
 	}
@@ -453,15 +453,23 @@ fun TestAdversarialUnclosedCommentsStringsAndLimits(t: ^testing.Test) {
 	let exactLen = body.Bytes().Len()
 	match HighlightHtml("lin", body, HighlightOptions{ limits: HighlightLimits{ maxBytes: exactLen } }) {
 		.Ok(html) => t.Assert(Contains(html, "123456"), "exact limit should succeed")
-		.Err(e) => t.Fail("exact limit failed: " + e)
+		.Err(e) => t.Fail("exact limit failed: " + e.ToString())
 	}
 	match HighlightHtml("lin", body, HighlightOptions{ limits: HighlightLimits{ maxBytes: exactLen - 1 } }) {
 		.Ok(_) => t.Fail("over limit must fail")
-		.Err(msg) => t.Assert(Contains(msg, "maxBytes"), "error mentions maxBytes")
+		.Err(err) => {
+			t.Assert(err.kind == HighlightErrorKind.LimitExceeded, "error kind is LimitExceeded")
+			t.Assert(Contains(err.message, "maxBytes"), "error mentions maxBytes")
+			t.Assert(Contains(err.ToString(), "limit exceeded: "), "error ToString includes kind prefix")
+		}
 	}
 	match HighlightHtml("lin", body, HighlightOptions{ limits: HighlightLimits{ maxBytes: -1 } }) {
 		.Ok(_) => t.Fail("negative limit must fail")
-		.Err(msg) => t.Assert(Contains(msg, "non-negative"), "error mentions non-negative")
+		.Err(err) => {
+			t.Assert(err.kind == HighlightErrorKind.InvalidConfig, "error kind is InvalidConfig")
+			t.Assert(Contains(err.message, "non-negative"), "error mentions non-negative")
+			t.Assert(Contains(err.ToString(), "invalid config: "), "error ToString includes kind prefix")
+		}
 	}
 }
 

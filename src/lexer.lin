@@ -522,10 +522,11 @@ fun ScanNextToken(lang: Lang, bytes: Slice[U8], pos: I64) -> Token {
 
 /// Tokenizes `src` into contiguous half-open byte-span tokens `[start, end)`.
 /// Enforces the default `HighlightLimits.maxBytes` cap.
-pub fun Tokenize(lang: String, src: String) -> List[Token] ! String {
+pub fun Tokenize(lang: String, src: String) -> List[Token] ! HighlightError {
 	let bytes = src.Bytes()
-	let limitErr = CheckLimit(bytes.Len(), HighlightLimits{})
-	if limitErr.Len() > 0 { return .Err(limitErr) }
+	if let .Some(err) = CheckLimit(bytes.Len(), HighlightLimits{}) {
+		return .Err(err)
+	}
 	let normLang = ParseLang(lang.Bytes())
 	let n = bytes.Len()
 	if n == 0 { return .Ok(List[Token].New()) }

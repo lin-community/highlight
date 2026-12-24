@@ -14,14 +14,19 @@
 - **Machine-Readable CLI**: `lin check --format json`, `lin build --format json`, `lin test --format json`, `lin inspect --format json`, `lin targets --format json`, `lin doc --format llms`, `lin mcp`.
 
 ## Module `src`
-Zero-allocation `@NoGC` keyword and built-in type classifiers for all 10 languages.
-- `pub fun Tokenize(lang: String, src: String) -> Result[List[Token],String]` — Tokenizes `src` into contiguous half-open byte-span tokens `[start, end)`.
+Structured error types for `highlight`.
+- `pub enum HighlightErrorKind { InvalidConfig LimitExceeded }` — Error category returned by fallible `highlight` APIs.
+- `pub fun HighlightErrorKind.Eq(self, other: HighlightErrorKind) -> Bool` — Returns true when both error kinds are identical.
+- `pub fun HighlightErrorKind.ToString(self) -> String` — Returns a stable human-readable label for this error kind.
+- `pub struct HighlightError { pub kind: HighlightErrorKind pub message: String }` — Structured error returned by all fallible functions in `highlight`.
+- `pub fun HighlightError.New(kind: HighlightErrorKind, message: String) -> HighlightError` — Creates a new `HighlightError` with an explicit kind and message.
+- `pub fun HighlightError.ToString(self) -> String` — Formats this error as `kind: message`.
+- `pub fun Tokenize(lang: String, src: String) -> Result[List[Token],HighlightError]` — Tokenizes `src` into contiguous half-open byte-span tokens `[start, end)`.
 - `pub fun ThemeCss(theme: HighlightTheme) -> String` — Returns the CSS stylesheet for the selected `Lin Cyan Editorial` theme.
-- `pub fun HighlightHtml(lang: String, src: String, opts: HighlightOptions) -> Result[String,String]` — Highlights `src` as XSS-safe HTML wrapped in `<pre class="hl hl-..."><code>...</code></pre>`.
-- `pub fun HighlightAnsi(lang: String, src: String, noColor: Bool) -> Result[String,String]` — Highlights `src` using 24-bit ANSI escape sequences.
+- `pub fun HighlightHtml(lang: String, src: String, opts: HighlightOptions) -> Result[String,HighlightError]` — Highlights `src` as XSS-safe HTML wrapped in `<pre class="hl hl-..."><code>...</code></pre>`.
+- `pub fun HighlightAnsi(lang: String, src: String, noColor: Bool) -> Result[String,HighlightError]` — Highlights `src` using 24-bit ANSI escape sequences.
 - `pub enum TokenKind { Plain Keyword Type String Number Comment Operator Ident Punct }` — Lexical token category emitted by the syntax highlighter.
 - `pub enum HighlightTheme { LinCyanLight LinCyanDark }` — Built-in `Lin Cyan Editorial` CSS color theme presets.
 - `pub struct HighlightLimits { pub maxBytes: I64 }` — Hard resource limits enforced before tokenization or rendering.
 - `pub struct Token { pub kind: TokenKind pub start: I64 pub end: I64 }` — Half-open byte span `[start, end)` inside the input source string.
 - `pub struct HighlightOptions { pub theme: HighlightTheme pub lineNumbers: Bool pub limits: HighlightLimits }` — Rendering options for HTML syntax highlighting.
-

@@ -117,12 +117,12 @@ fun ParseLang(lang: Slice[U8]) -> Lang {
 	.Plain
 }
 
-fun CheckLimit(len: I64, limits: HighlightLimits) -> String {
+fun CheckLimit(len: I64, limits: HighlightLimits) -> ?HighlightError {
 	if limits.maxBytes < 0 {
-		return "highlight limit maxBytes must be non-negative"
+		return .Some(HighlightError.New(.InvalidConfig, "highlight limit maxBytes must be non-negative"))
 	}
 	if len > limits.maxBytes {
-		return "input exceeds highlight maxBytes limit (" + len.ToString() + " > " + limits.maxBytes.ToString() + ")"
+		return .Some(HighlightError.New(.LimitExceeded, "input exceeds highlight maxBytes limit (" + len.ToString() + " > " + limits.maxBytes.ToString() + ")"))
 	}
-	""
+	.None
 }

@@ -148,10 +148,11 @@ fun RenderTokenHtmlWithLineNums(var dst: List[U8], src: String, tok: Token, var 
 /// Highlights `src` as XSS-safe HTML wrapped in `<pre class="hl hl-..."><code>...</code></pre>`.
 /// Streams directly from the `@NoGC` scanner into a single output buffer without allocating
 /// an intermediate token list.
-pub fun HighlightHtml(lang: String, src: String, opts: HighlightOptions) -> String ! String {
+pub fun HighlightHtml(lang: String, src: String, opts: HighlightOptions) -> String ! HighlightError {
 	let bytes = src.Bytes()
-	let limitErr = CheckLimit(bytes.Len(), opts.limits)
-	if limitErr.Len() > 0 { return .Err(limitErr) }
+	if let .Some(err) = CheckLimit(bytes.Len(), opts.limits) {
+		return .Err(err)
+	}
 	let normLang = ParseLang(lang.Bytes())
 	let n = bytes.Len()
 	let themeClass = match opts.theme {
@@ -188,10 +189,11 @@ pub fun HighlightHtml(lang: String, src: String, opts: HighlightOptions) -> Stri
 
 /// Highlights `src` using 24-bit ANSI escape sequences.
 /// When `noColor` is `true`, returns `src` unmodified with zero `\x1b[` sequences.
-pub fun HighlightAnsi(lang: String, src: String, noColor: Bool) -> String ! String {
+pub fun HighlightAnsi(lang: String, src: String, noColor: Bool) -> String ! HighlightError {
 	let bytes = src.Bytes()
-	let limitErr = CheckLimit(bytes.Len(), HighlightLimits{})
-	if limitErr.Len() > 0 { return .Err(limitErr) }
+	if let .Some(err) = CheckLimit(bytes.Len(), HighlightLimits{}) {
+		return .Err(err)
+	}
 	if noColor || bytes.Len() == 0 { return .Ok(src) }
 	let normLang = ParseLang(lang.Bytes())
 	let n = bytes.Len()

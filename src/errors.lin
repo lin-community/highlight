@@ -1,0 +1,54 @@
+//! Structured error types for `highlight`.
+
+/// Error category returned by fallible `highlight` APIs.
+pub enum HighlightErrorKind {
+	InvalidConfig
+	LimitExceeded
+}
+
+def HighlightErrorKind: Eq {
+	/// Returns true when both error kinds are identical.
+	pub fun Eq(self, other: HighlightErrorKind) -> Bool {
+		match self {
+			.InvalidConfig => match other {
+				.InvalidConfig => true
+				_ => false
+			}
+			.LimitExceeded => match other {
+				.LimitExceeded => true
+				_ => false
+			}
+		}
+	}
+}
+
+def HighlightErrorKind: ToString {
+	/// Returns a stable human-readable label for this error kind.
+	pub fun ToString(self) -> String {
+		match self {
+			.InvalidConfig => "invalid config"
+			.LimitExceeded => "limit exceeded"
+		}
+	}
+}
+
+/// Structured error returned by all fallible functions in `highlight`.
+pub struct HighlightError {
+	pub kind: HighlightErrorKind
+	pub message: String
+}
+
+def HighlightError {
+	/// Creates a new `HighlightError` with an explicit kind and message.
+	pub fun New(kind: HighlightErrorKind, message: String) -> HighlightError {
+		HighlightError{ kind: kind; message: message }
+	}
+}
+
+def HighlightError: ToString {
+	/// Formats this error as `kind: message`.
+	pub fun ToString(self) -> String {
+		if self.message.Len() == 0 { return self.kind.ToString() }
+		self.kind.ToString() + ": " + self.message
+	}
+}
