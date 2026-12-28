@@ -20,7 +20,9 @@ fun HasTokenKind(tokens: List[Token], want: TokenKind) -> Bool {
 	let wantTag = TokenKindTag(want)
 	var i = 0
 	for i < tokens.Len() {
-		if TokenKindTag(tokens[i].kind) == wantTag { return true }
+		if TokenKindTag(tokens[i].kind) == wantTag {
+			return true
+		}
 		i += 1
 	}
 	false
@@ -34,7 +36,9 @@ fun HasTokenTextAndKind(src: String, tokens: List[Token], wantText: String, want
 		let tok = tokens[i]
 		if TokenKindTag(tok.kind) == wantTag {
 			let seg = String.FromBytes(bytes[tok.start..tok.end])
-			if seg == wantText { return true }
+			if seg == wantText {
+				return true
+			}
 		}
 		i += 1
 	}
@@ -53,7 +57,7 @@ fun AssertRoundTrip(t: ^testing.Test, lang: String, src: String) {
 				return
 			}
 			var pos = 0
-			var rebuilt = List[U8].WithCapacity(n)
+			let rebuilt = List[U8].WithCapacity(n)
 			var i = 0
 			for i < tokens.Len() {
 				let tok = tokens[i]
@@ -109,7 +113,9 @@ fun CountOccurrences(haystack: String, needle: String) -> I64 {
 	let nd = needle.Bytes()
 	let hn = h.Len()
 	let nn = nd.Len()
-	if nn == 0 || nn > hn { return 0 }
+	if nn == 0 || nn > hn {
+		return 0
+	}
 	var count = 0
 	var i = 0
 	for i <= hn - nn {
@@ -139,27 +145,38 @@ fun Contains(haystack: String, needle: String) -> Bool {
 // Keep concurrent `--race` test first (C19).
 @Test
 fun TestConcurrentHighlightRace(t: ^testing.Test) {
-	let samples = ["pub fun Main() -> I64 { let msg = \"hi\"; 42 }", "fn main() { /* outer /* inner */ */ let s = r#\"ok\"#; println!(\"{s}\"); }", "package main\nfunc add(a int, b int) int { return a + b }", "export const greet = (name: string): string => `hi \${name}`;", """
+	let samples = [
+		#"pub fun Main() -> I64 { let msg = "hi"; 42 }"#,
+		##"fn main() { /* outer /* inner */ */ let s = r#"ok"#; println!("{s}"); }"##,
+		"package main\nfunc add(a int, b int) int { return a + b }",
+		"export const greet = (name: string): string => `hi \${name}`;",
+		#"""
 		def fib(n: int) -> int:
-		    \"\"\"doc\"\"\"
+		    """doc"""
 		    return n if n < 2 else fib(n - 1)
-		""", "{\"ok\": true, \"count\": -42, \"tag\": \"<script>\"}", """
+		"""#,
+		#"{"ok": true, "count": -42, "tag": "<script>"}"#,
+		"""
 		[package]
 		name = "highlight"
 		# comment
 		enabled = true
 		port = 8080
-		""", """
+		""",
+		"""
 		service:
 		  name: web # inline
 		  enabled: yes
 		  ports:
 		    - 8080
-		""", "SELECT id, name FROM users WHERE active = true AND note = 'it''s ok';", """
+		""",
+		"SELECT id, name FROM users WHERE active = true AND note = 'it''s ok';",
+		#"""
 		#!/usr/bin/env bash
 		export NAME="world" # greeting
-		echo "\${NAME}"
-		"""]
+		echo "${NAME}"
+		"""#,
+	]
 	let langs = ["lin", "rust", "go", "ts", "python", "json", "toml", "yaml", "sql", "bash"]
 	let w0 = spawn {
 		var ok = true
@@ -229,7 +246,11 @@ fun TestConcurrentHighlightRace(t: ^testing.Test) {
 		var ok = true
 		var iter = 0
 		for iter < 200 {
-			let css = if iter % 2 == 0 { ThemeCss(.LinCyanLight) } else { ThemeCss(.LinCyanDark) }
+			let css = if iter % 2 == 0 {
+				ThemeCss(.LinCyanLight)
+			} else {
+				ThemeCss(.LinCyanDark)
+			}
 			if !Contains(css, "1.45") {
 				ok = false
 			}
@@ -245,28 +266,51 @@ fun TestConcurrentHighlightRace(t: ^testing.Test) {
 
 @Test
 fun TestAllTenLanguagesSamplesAndRoundTrip(t: ^testing.Test) {
-	let linSrc = "/* outer /* nested */ comment */\npub fun Add(a: I64, b: I64) -> I64 {\n\tlet tag = \"lin\"\n\tlet raw = b\"ok\"\n\treturn a + b + 42\n}\n"
+	let linSrc = """
+		/* outer /* nested */ comment */
+		pub fun Add(a: I64, b: I64) -> I64 {
+			let tag = "lin"
+			let raw = b"ok"
+			return a + b + 42
+		}
+
+		"""
 	AssertRoundTrip(t, "lin", linSrc)
 	let linToks = MustTokenize(t, "lin", linSrc)
 	t.Assert(HasTokenTextAndKind(linSrc, linToks, "pub", .Keyword), "lin pub keyword")
 	t.Assert(HasTokenTextAndKind(linSrc, linToks, "I64", .Type), "lin I64 type")
-	t.Assert(HasTokenTextAndKind(linSrc, linToks, "\"lin\"", .String), "lin string")
-	t.Assert(HasTokenTextAndKind(linSrc, linToks, "b\"ok\"", .String), "lin byte string")
+	t.Assert(HasTokenTextAndKind(linSrc, linToks, #""lin""#, .String), "lin string")
+	t.Assert(HasTokenTextAndKind(linSrc, linToks, #"b"ok""#, .String), "lin byte string")
 	t.Assert(HasTokenTextAndKind(linSrc, linToks, "42", .Number), "lin number")
 	t.Assert(HasTokenKind(linToks, .Comment), "lin nested comment")
 	t.Assert(HasTokenTextAndKind(linSrc, linToks, "->", .Operator), "lin arrow op")
 	t.Assert(HasTokenKind(linToks, .Punct), "lin punct")
 
-	let rustSrc = "/// doc\npub fn run<'a>(x: &'a str) -> Option<u64> {\n    let s = r#\"raw \"quoted\"\"#;\n    let ch = 'z';\n    Some(0xFFu64 as u64)\n}\n"
+	let rustSrc = """
+		/// doc
+		pub fn run<'a>(x: &'a str) -> Option<u64> {
+		    let s = r#"raw "quoted""#;
+		    let ch = 'z';
+		    Some(0xFFu64 as u64)
+		}
+
+		"""
 	AssertRoundTrip(t, "rust", rustSrc)
 	let rustToks = MustTokenize(t, "rs", rustSrc)
 	t.Assert(HasTokenTextAndKind(rustSrc, rustToks, "fn", .Keyword), "rust fn")
 	t.Assert(HasTokenTextAndKind(rustSrc, rustToks, "str", .Type), "rust str")
 	t.Assert(HasTokenTextAndKind(rustSrc, rustToks, "'z'", .String), "rust char")
-	t.Assert(HasTokenTextAndKind(rustSrc, rustToks, "r#\"raw \"quoted\"\"#", .String), "rust raw string")
+	t.Assert(HasTokenTextAndKind(rustSrc, rustToks, ##"r#"raw "quoted""#"##, .String), "rust raw string")
 	t.Assert(HasTokenKind(rustToks, .Comment), "rust comment")
 
-	let goSrc = "package main\n// greet\nfunc greet(name string) string {\n\treturn `hello ` + name\n}\n"
+	let goSrc = """
+		package main
+		// greet
+		func greet(name string) string {
+			return `hello ` + name
+		}
+
+		"""
 	AssertRoundTrip(t, "go", goSrc)
 	let goToks = MustTokenize(t, "golang", goSrc)
 	t.Assert(HasTokenTextAndKind(goSrc, goToks, "package", .Keyword), "go package")
@@ -274,7 +318,12 @@ fun TestAllTenLanguagesSamplesAndRoundTrip(t: ^testing.Test) {
 	t.Assert(HasTokenTextAndKind(goSrc, goToks, "`hello `", .String), "go raw string")
 	t.Assert(HasTokenKind(goToks, .Comment), "go comment")
 
-	let tsSrc = "export interface User { id: number; name: string }\nconst msg = `hi \${id}`;\n/* block */ const ok = id === 10;\n"
+	let tsSrc = #"""
+		export interface User { id: number; name: string }
+		const msg = `hi ${id}`;
+		/* block */ const ok = id === 10;
+
+		"""#
 	AssertRoundTrip(t, "ts", tsSrc)
 	let tsToks = MustTokenize(t, "typescript", tsSrc)
 	t.Assert(HasTokenTextAndKind(tsSrc, tsToks, "export", .Keyword), "ts export")
@@ -282,7 +331,14 @@ fun TestAllTenLanguagesSamplesAndRoundTrip(t: ^testing.Test) {
 	t.Assert(HasTokenTextAndKind(tsSrc, tsToks, "===", .Operator), "ts strict eq")
 	t.Assert(HasTokenKind(tsToks, .Comment), "ts comment")
 
-	let pySrc = "# header\ndef calc(x: int) -> float:\n    \"\"\"multi\n    line\"\"\"\n    return x * 3.14 if True else 0\n"
+	let pySrc = #"""
+		# header
+		def calc(x: int) -> float:
+		    """multi
+		    line"""
+		    return x * 3.14 if True else 0
+
+		"""#
 	AssertRoundTrip(t, "python", pySrc)
 	let pyToks = MustTokenize(t, "py", pySrc)
 	t.Assert(HasTokenTextAndKind(pySrc, pyToks, "def", .Keyword), "py def")
@@ -291,15 +347,23 @@ fun TestAllTenLanguagesSamplesAndRoundTrip(t: ^testing.Test) {
 	t.Assert(HasTokenKind(pyToks, .Comment), "py comment")
 	t.Assert(HasTokenKind(pyToks, .String), "py triple string")
 
-	let jsonSrc = "{\"name\": \"lin\", \"count\": -123.45e+2, \"ok\": true, \"empty\": null}"
+	let jsonSrc = #"{"name": "lin", "count": -123.45e+2, "ok": true, "empty": null}"#
 	AssertRoundTrip(t, "json", jsonSrc)
 	let jsonToks = MustTokenize(t, "json", jsonSrc)
 	t.Assert(HasTokenTextAndKind(jsonSrc, jsonToks, "true", .Keyword), "json true")
 	t.Assert(HasTokenTextAndKind(jsonSrc, jsonToks, "null", .Keyword), "json null")
 	t.Assert(HasTokenTextAndKind(jsonSrc, jsonToks, "-123.45e+2", .Number), "json sci number")
-	t.Assert(HasTokenTextAndKind(jsonSrc, jsonToks, "\"name\"", .String), "json key")
+	t.Assert(HasTokenTextAndKind(jsonSrc, jsonToks, #""name""#, .String), "json key")
 
-	let tomlSrc = "# config\n[package]\nname = \"highlight\"\nver = '0.1.0'\ncount = 1_000\nenabled = false\n"
+	let tomlSrc = """
+		# config
+		[package]
+		name = "highlight"
+		ver = '0.1.0'
+		count = 1_000
+		enabled = false
+
+		"""
 	AssertRoundTrip(t, "toml", tomlSrc)
 	let tomlToks = MustTokenize(t, "toml", tomlSrc)
 	t.Assert(HasTokenKind(tomlToks, .Comment), "toml comment")
@@ -307,22 +371,37 @@ fun TestAllTenLanguagesSamplesAndRoundTrip(t: ^testing.Test) {
 	t.Assert(HasTokenTextAndKind(tomlSrc, tomlToks, "1_000", .Number), "toml number")
 	t.Assert(HasTokenTextAndKind(tomlSrc, tomlToks, "'0.1.0'", .String), "toml literal string")
 
-	let yamlSrc = "# yaml\napp-name: demo # trailing\nenabled: yes\nreplicas: 3\nurl: https://example.com/#frag\n"
+	let yamlSrc = """
+		# yaml
+		app-name: demo # trailing
+		enabled: yes
+		replicas: 3
+		url: https://example.com/#frag
+
+		"""
 	AssertRoundTrip(t, "yaml", yamlSrc)
 	let yamlToks = MustTokenize(t, "yml", yamlSrc)
 	t.Assert(HasTokenTextAndKind(yamlSrc, yamlToks, "app-name", .Ident), "yaml kebab ident")
 	t.Assert(HasTokenTextAndKind(yamlSrc, yamlToks, "yes", .Keyword), "yaml yes")
 	t.Assert(HasTokenTextAndKind(yamlSrc, yamlToks, "# trailing", .Comment), "yaml comment")
 
-	let sqlSrc = "-- query\nSELECT id, \"user_name\" FROM users WHERE bio = 'it''s fine' AND age >= 18; /* end */"
+	let sqlSrc = """
+		-- query
+		SELECT id, "user_name" FROM users WHERE bio = 'it''s fine' AND age >= 18; /* end */
+		"""
 	AssertRoundTrip(t, "sql", sqlSrc)
 	let sqlToks = MustTokenize(t, "SQL", sqlSrc)
 	t.Assert(HasTokenTextAndKind(sqlSrc, sqlToks, "SELECT", .Keyword), "sql SELECT")
 	t.Assert(HasTokenTextAndKind(sqlSrc, sqlToks, "'it''s fine'", .String), "sql escaped quote")
-	t.Assert(HasTokenTextAndKind(sqlSrc, sqlToks, "\"user_name\"", .Ident), "sql quoted ident")
+	t.Assert(HasTokenTextAndKind(sqlSrc, sqlToks, #""user_name""#, .Ident), "sql quoted ident")
 	t.Assert(HasTokenKind(sqlToks, .Comment), "sql comment")
 
-	let bashSrc = "#!/usr/bin/env bash\nexport APP=\"hi\" # note\necho \"\${APP}\" $1 foo#bar 'raw\\'\n"
+	let bashSrc = #"""
+		#!/usr/bin/env bash
+		export APP="hi" # note
+		echo "${APP}" $1 foo#bar 'raw\'
+
+		"""#
 	AssertRoundTrip(t, "bash", bashSrc)
 	let bashToks = MustTokenize(t, "sh", bashSrc)
 	t.Assert(HasTokenTextAndKind(bashSrc, bashToks, "export", .Keyword), "bash export")
@@ -368,26 +447,26 @@ fun TestThemeCssVisualTokensLayer1(t: ^testing.Test) {
 
 	let lightHtml = MustHtml(t, "lin", "let x = 1", HighlightOptions{ theme: .LinCyanLight })
 	let darkHtml = MustHtml(t, "lin", "let x = 1", HighlightOptions{ theme: .LinCyanDark })
-	t.Assert(Contains(lightHtml, "class=\"hl hl-light\""), "light html wrapper")
-	t.Assert(Contains(darkHtml, "class=\"hl hl-dark\""), "dark html wrapper")
-	t.Assert(Contains(lightHtml, "<span class=\"hl-kw\">let</span>"), "html kw span")
+	t.Assert(Contains(lightHtml, #"class="hl hl-light""#), "light html wrapper")
+	t.Assert(Contains(darkHtml, #"class="hl hl-dark""#), "dark html wrapper")
+	t.Assert(Contains(lightHtml, #"<span class="hl-kw">let</span>"#), "html kw span")
 }
 
 @Test
 fun TestHtmlLineNumbersMultiline(t: ^testing.Test) {
 	let src = "/* line1\nline2 */\nlet x = 1\n"
 	let html = MustHtml(t, "lin", src, HighlightOptions{ lineNumbers: true })
-	t.Equal(CountOccurrences(html, "<span class=\"hl-ln\">"), 3)
-	t.Assert(Contains(html, "<span class=\"hl-ln\">1</span><span class=\"hl-com\">/* line1</span>"), "line 1 comment")
-	t.Assert(Contains(html, "<span class=\"hl-ln\">2</span><span class=\"hl-com\">line2 */</span>"), "line 2 comment")
-	t.Assert(Contains(html, "<span class=\"hl-ln\">3</span><span class=\"hl-kw\">let</span>"), "line 3 kw")
+	t.Equal(CountOccurrences(html, #"<span class="hl-ln">"#), 3)
+	t.Assert(Contains(html, #"<span class="hl-ln">1</span><span class="hl-com">/* line1</span>"#), "line 1 comment")
+	t.Assert(Contains(html, #"<span class="hl-ln">2</span><span class="hl-com">line2 */</span>"#), "line 2 comment")
+	t.Assert(Contains(html, #"<span class="hl-ln">3</span><span class="hl-kw">let</span>"#), "line 3 kw")
 	let emptyHtml = MustHtml(t, "lin", "", HighlightOptions{ lineNumbers: true })
-	t.Assert(Contains(emptyHtml, "<span class=\"hl-ln\">1</span>"), "empty line 1")
+	t.Assert(Contains(emptyHtml, #"<span class="hl-ln">1</span>"#), "empty line 1")
 }
 
 @Test
 fun TestXssEscapingAndAnsiNoColor(t: ^testing.Test) {
-	let payload = "<script>alert(\"xss\" & '1')</script>"
+	let payload = #"<script>alert("xss" & '1')</script>"#
 	let langs = ["lin", "ts", "python", "json", "bash", "plain", "unknown"]
 	var i = 0
 	for i < langs.Len() {
@@ -408,11 +487,17 @@ fun TestXssEscapingAndAnsiNoColor(t: ^testing.Test) {
 
 	// Single-token plain/comment context preserves contiguous escaped entities.
 	let plainHtml = MustHtml(t, "plain", payload, HighlightOptions{})
-	t.Assert(Contains(plainHtml, "&lt;script&gt;alert(&quot;xss&quot; &amp; &#39;1&#39;)&lt;/script&gt;"), "contiguous plain escape")
+	t.Assert(
+		Contains(plainHtml, "&lt;script&gt;alert(&quot;xss&quot; &amp; &#39;1&#39;)&lt;/script&gt;"),
+		"contiguous plain escape",
+	)
 	let commentHtml = MustHtml(t, "lin", "// " + payload, HighlightOptions{})
-	t.Assert(Contains(commentHtml, "&lt;script&gt;alert(&quot;xss&quot; &amp; &#39;1&#39;)&lt;/script&gt;"), "contiguous comment escape")
+	t.Assert(
+		Contains(commentHtml, "&lt;script&gt;alert(&quot;xss&quot; &amp; &#39;1&#39;)&lt;/script&gt;"),
+		"contiguous comment escape",
+	)
 
-	let colored = MustAnsi(t, "json", "{\"ok\": true, \"n\": 42}", false)
+	let colored = MustAnsi(t, "json", #"{"ok": true, "n": 42}"#, false)
 	t.Assert(Contains(colored, "\x1B[38;2;"), "24-bit ANSI sequence expected")
 	t.Assert(Contains(colored, "\x1B[0m"), "ANSI reset expected")
 	t.Assert(Contains(colored, "true"), "ANSI output retains token text")
@@ -421,7 +506,7 @@ fun TestXssEscapingAndAnsiNoColor(t: ^testing.Test) {
 @Test
 fun TestAdversarialUnclosedCommentsStringsAndLimits(t: ^testing.Test) {
 	// Deeply nested unclosed block comments and trailing escapes (zero backtracking / zero hang).
-	var deepComment = List[U8].New()
+	let deepComment = List[U8].New()
 	var i = 0
 	for i < 200 {
 		deepComment.Push(47)
@@ -433,11 +518,11 @@ fun TestAdversarialUnclosedCommentsStringsAndLimits(t: ^testing.Test) {
 	AssertRoundTrip(t, "lin", deepStr)
 	AssertRoundTrip(t, "rust", deepStr)
 
-	AssertRoundTrip(t, "lin", "\"unclosed string\\")
-	AssertRoundTrip(t, "lin", "\"\\\\\\\\\\")
+	AssertRoundTrip(t, "lin", #""unclosed string\"#)
+	AssertRoundTrip(t, "lin", #""\\\\\"#)
 	AssertRoundTrip(t, "python", "\"\"\"unclosed triple\\")
 	AssertRoundTrip(t, "python", "'''unclosed single triple")
-	AssertRoundTrip(t, "rust", "r###\"unclosed raw \"##")
+	AssertRoundTrip(t, "rust", ###"r###"unclosed raw "##"###)
 	AssertRoundTrip(t, "go", "`unclosed raw")
 	AssertRoundTrip(t, "ts", "`unclosed template\\")
 	AssertRoundTrip(t, "sql", "'unclosed '' sql")
@@ -475,9 +560,17 @@ fun TestAdversarialUnclosedCommentsStringsAndLimits(t: ^testing.Test) {
 
 @Test
 fun TestLargePayloadStress(t: ^testing.Test) {
-	let chunk = "pub fun Work(n: I64) -> String {\n\t/* nested /* block */ */\n\tlet msg = \"hello \\\"world\\\"\"\n\tif n >= 42 { return msg }\n\t\"fallback\"\n}\n"
+	let chunk = #"""
+		pub fun Work(n: I64) -> String {
+			/* nested /* block */ */
+			let msg = "hello \"world\""
+			if n >= 42 { return msg }
+			"fallback"
+		}
+
+		"""#
 	let repeats = 1024
-	var buf = List[U8].WithCapacity(chunk.Bytes().Len() * repeats)
+	let buf = List[U8].WithCapacity(chunk.Bytes().Len() * repeats)
 	let cb = chunk.Bytes()
 	var r = 0
 	for r < repeats {
@@ -492,6 +585,6 @@ fun TestLargePayloadStress(t: ^testing.Test) {
 	t.Assert(big.Bytes().Len() > 100000, "payload > 100KB")
 	AssertRoundTrip(t, "lin", big)
 	let html = MustHtml(t, "lin", big, HighlightOptions{})
-	t.Assert(Contains(html, "\\&quot;world\\&quot;"), "large payload HTML escaped")
+	t.Assert(Contains(html, #"\&quot;world\&quot;"#), "large payload HTML escaped")
 	t.Assert(html.Bytes().Len() > big.Bytes().Len(), "large payload HTML expanded")
 }

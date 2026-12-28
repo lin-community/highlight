@@ -55,17 +55,23 @@ enum Lang {
 
 @NoGC
 fun AsciiLower(b: U8) -> U8 {
-	if b >= 65 && b <= 90 { return b + 32 }
+	if b >= 65 && b <= 90 {
+		return b + 32
+	}
 	b
 }
 
 @NoGC
 fun SliceEqLower(src: Slice[U8], lit: Slice[U8]) -> Bool {
 	let n = src.Len()
-	if n != lit.Len() { return false }
+	if n != lit.Len() {
+		return false
+	}
 	var i = 0
 	for i < n {
-		if AsciiLower(src[i]) != lit[i] { return false }
+		if AsciiLower(src[i]) != lit[i] {
+			return false
+		}
 		i += 1
 	}
 	true
@@ -78,39 +84,85 @@ fun SliceEqLower(src: Slice[U8], lit: Slice[U8]) -> Bool {
 fun ParseLang(lang: Slice[U8]) -> Lang {
 	match lang.Len() {
 		2 => {
-			if SliceEqLower(lang, b"go") { return .Go }
-			if SliceEqLower(lang, b"ts") { return .Ts }
-			if SliceEqLower(lang, b"js") { return .Ts }
-			if SliceEqLower(lang, b"py") { return .Python }
-			if SliceEqLower(lang, b"sh") { return .Bash }
-			if SliceEqLower(lang, b"rs") { return .Rust }
+			if SliceEqLower(lang, b"go") {
+				return .Go
+			}
+			if SliceEqLower(lang, b"ts") {
+				return .Ts
+			}
+			if SliceEqLower(lang, b"js") {
+				return .Ts
+			}
+			if SliceEqLower(lang, b"py") {
+				return .Python
+			}
+			if SliceEqLower(lang, b"sh") {
+				return .Bash
+			}
+			if SliceEqLower(lang, b"rs") {
+				return .Rust
+			}
 		}
 		3 => {
-			if SliceEqLower(lang, b"lin") { return .Lin }
-			if SliceEqLower(lang, b"sql") { return .Sql }
-			if SliceEqLower(lang, b"tsx") { return .Ts }
-			if SliceEqLower(lang, b"jsx") { return .Ts }
-			if SliceEqLower(lang, b"yml") { return .Yaml }
-			if SliceEqLower(lang, b"zsh") { return .Bash }
+			if SliceEqLower(lang, b"lin") {
+				return .Lin
+			}
+			if SliceEqLower(lang, b"sql") {
+				return .Sql
+			}
+			if SliceEqLower(lang, b"tsx") {
+				return .Ts
+			}
+			if SliceEqLower(lang, b"jsx") {
+				return .Ts
+			}
+			if SliceEqLower(lang, b"yml") {
+				return .Yaml
+			}
+			if SliceEqLower(lang, b"zsh") {
+				return .Bash
+			}
 		}
 		4 => {
-			if SliceEqLower(lang, b"rust") { return .Rust }
-			if SliceEqLower(lang, b"json") { return .Json }
-			if SliceEqLower(lang, b"toml") { return .Toml }
-			if SliceEqLower(lang, b"yaml") { return .Yaml }
-			if SliceEqLower(lang, b"bash") { return .Bash }
+			if SliceEqLower(lang, b"rust") {
+				return .Rust
+			}
+			if SliceEqLower(lang, b"json") {
+				return .Json
+			}
+			if SliceEqLower(lang, b"toml") {
+				return .Toml
+			}
+			if SliceEqLower(lang, b"yaml") {
+				return .Yaml
+			}
+			if SliceEqLower(lang, b"bash") {
+				return .Bash
+			}
 		}
 		5 => {
-			if SliceEqLower(lang, b"shell") { return .Bash }
-			if SliceEqLower(lang, b"jsonc") { return .Json }
+			if SliceEqLower(lang, b"shell") {
+				return .Bash
+			}
+			if SliceEqLower(lang, b"jsonc") {
+				return .Json
+			}
 		}
 		6 => {
-			if SliceEqLower(lang, b"python") { return .Python }
-			if SliceEqLower(lang, b"golang") { return .Go }
+			if SliceEqLower(lang, b"python") {
+				return .Python
+			}
+			if SliceEqLower(lang, b"golang") {
+				return .Go
+			}
 		}
 		10 => {
-			if SliceEqLower(lang, b"typescript") { return .Ts }
-			if SliceEqLower(lang, b"javascript") { return .Ts }
+			if SliceEqLower(lang, b"typescript") {
+				return .Ts
+			}
+			if SliceEqLower(lang, b"javascript") {
+				return .Ts
+			}
 		}
 		_ => {}
 	}
@@ -122,7 +174,10 @@ fun CheckLimit(len: I64, limits: HighlightLimits) -> ?HighlightError {
 		return .Some(HighlightError.New(.InvalidConfig, "highlight limit maxBytes must be non-negative"))
 	}
 	if len > limits.maxBytes {
-		return .Some(HighlightError.New(.LimitExceeded, "input exceeds highlight maxBytes limit (" + len.ToString() + " > " + limits.maxBytes.ToString() + ")"))
+		return .Some(HighlightError.New(
+			.LimitExceeded,
+			"input exceeds highlight maxBytes limit (" + len.ToString() + " > " + limits.maxBytes.ToString() + ")",
+		))
 	}
 	.None
 }

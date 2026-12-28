@@ -11,37 +11,47 @@ const CHAR_HEX: U8 = 16
 const CHAR_PUNCT: U8 = 32
 const CHAR_OP: U8 = 64
 
-const ASCII_CLASS: Slice[U8] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 64, 0, 64, 0, 64, 64, 0, 32, 32, 64, 64, 32, 64, 32, 64, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 32, 32, 64, 64, 64, 64, 64, 28, 28, 28, 28, 28, 28, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 32, 64, 32, 64, 12, 0, 28, 28, 28, 28, 28, 28, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 32, 64, 32, 64, 0]
+const ASCII_CLASS: Slice[U8] = [
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	1, 64, 0, 64, 0, 64, 64, 0, 32, 32, 64, 64, 32, 64, 32, 64, 26, 26, 26, 26, 26, 26, 26, 26, 26,
+	26, 32, 32, 64, 64, 64, 64, 64, 28, 28, 28, 28, 28, 28, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+	12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 32, 64, 32, 64, 12, 0, 28, 28, 28, 28, 28, 28, 12, 12,
+	12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 32, 64, 32, 64, 0,
+]
 
 @NoGC
 fun ClassOf(b: U8) -> U8 {
-	if b >= 128 { return 0 }
+	if b >= 128 {
+		return 0
+	}
 	ASCII_CLASS[b as I64]
 }
 
 @NoGC
 fun IsSpace(b: U8) -> Bool {
-	ClassOf(b) & CHAR_SPACE != 0
+	(ClassOf(b) & CHAR_SPACE) != 0
 }
 
 @NoGC
 fun IsDigit(b: U8) -> Bool {
-	ClassOf(b) & CHAR_DIGIT != 0
+	(ClassOf(b) & CHAR_DIGIT) != 0
 }
 
 @NoGC
 fun IsHex(b: U8) -> Bool {
-	ClassOf(b) & CHAR_HEX != 0
+	(ClassOf(b) & CHAR_HEX) != 0
 }
 
 @NoGC
 fun IsIdentStart(b: U8) -> Bool {
-	ClassOf(b) & CHAR_IDENT_START != 0 || b >= 128
+	(ClassOf(b) & CHAR_IDENT_START) != 0 || b >= 128
 }
 
 @NoGC
 fun IsIdentCont(b: U8, lang: Lang) -> Bool {
-	if ClassOf(b) & CHAR_IDENT_CONT != 0 || b >= 128 { return true }
+	if (ClassOf(b) & CHAR_IDENT_CONT) != 0 || b >= 128 {
+		return true
+	}
 	if b == 45 {
 		return match lang {
 			.Yaml => true
@@ -135,16 +145,22 @@ fun ScanTripleQuoted(bytes: Slice[U8], pos: I64, quote: U8, allowBackslash: Bool
 @NoGC
 fun ScanRustChar(bytes: Slice[U8], pos: I64) -> I64 {
 	let n = bytes.Len()
-	if pos + 1 >= n { return pos + 1 }
+	if pos + 1 >= n {
+		return pos + 1
+	}
 	if bytes[pos + 1] == 92 {
 		var i = pos + 2
 		for i < n && i < pos + 12 && bytes[i] != 10 && bytes[i] != 13 {
-			if bytes[i] == 39 { return i + 1 }
+			if bytes[i] == 39 {
+				return i + 1
+			}
 			i += 1
 		}
 		return pos + 1
 	}
-	if pos + 2 < n && bytes[pos + 2] == 39 { return pos + 3 }
+	if pos + 2 < n && bytes[pos + 2] == 39 {
+		return pos + 3
+	}
 	// Rust lifetime annotation like `'a`: scan only `'`, leaving `a` as ident.
 	pos + 1
 }
@@ -158,7 +174,9 @@ fun ScanRustRawString(bytes: Slice[U8], pos: I64) -> I64 {
 		hashes += 1
 		i += 1
 	}
-	if i >= n || bytes[i] != 34 { return -1 }
+	if i >= n || bytes[i] != 34 {
+		return -1
+	}
 	i += 1
 	for i < n {
 		if bytes[i] == 34 {
@@ -166,7 +184,9 @@ fun ScanRustRawString(bytes: Slice[U8], pos: I64) -> I64 {
 			for h < hashes && i + 1 + h < n && bytes[i + 1 + h] == 35 {
 				h += 1
 			}
-			if h == hashes { return i + 1 + hashes }
+			if h == hashes {
+				return i + 1 + hashes
+			}
 		}
 		i += 1
 	}
@@ -229,14 +249,20 @@ fun ScanOperator(bytes: Slice[U8], pos: I64) -> I64 {
 		let a = bytes[pos]
 		let b = bytes[i]
 		// Common 2- and 3-byte operators grouped without backtracking.
-		if a == 61 && b == 61 || a == 33 && b == 61 || a == 60 && b == 61 || a == 62 && b == 61 {
+		if (a == 61 && b == 61) || (a == 33 && b == 61) || (a == 60 && b == 61) || (a == 62 && b == 61) {
 			i += 1
 			if i < n && bytes[i] == 61 {
 				i += 1
 			}
 			return i
 		}
-		if a == 61 && b == 62 || a == 45 && b == 62 || a == 60 && b == 45 || a == 38 && b == 38 || a == 124 && b == 124 || a == 60 && b == 60 || a == 62 && b == 62 || a == 43 && b == 61 || a == 45 && b == 61 || a == 42 && b == 61 || a == 47 && b == 61 || a == 37 && b == 61 || a == 38 && b == 61 || a == 124 && b == 61 || a == 94 && b == 61 || a == 46 && b == 46 || a == 58 && b == 58 || a == 63 && b == 63 || a == 63 && b == 46 {
+		if (a == 61 && b == 62) || (a == 45 && b == 62) || (a == 60 && b == 45) ||
+				(a == 38 && b == 38) || (a == 124 && b == 124) || (a == 60 && b == 60) ||
+				(a == 62 && b == 62) || (a == 43 && b == 61) || (a == 45 && b == 61) ||
+				(a == 42 && b == 61) || (a == 47 && b == 61) || (a == 37 && b == 61) ||
+				(a == 38 && b == 61) || (a == 124 && b == 61) || (a == 94 && b == 61) ||
+				(a == 46 && b == 46) || (a == 58 && b == 58) || (a == 63 && b == 63) ||
+				(a == 63 && b == 46) {
 			return i + 1
 		}
 	}
@@ -245,14 +271,18 @@ fun ScanOperator(bytes: Slice[U8], pos: I64) -> I64 {
 
 @NoGC
 fun IsBashCommentStart(bytes: Slice[U8], pos: I64) -> Bool {
-	if pos == 0 { return true }
+	if pos == 0 {
+		return true
+	}
 	let prev = bytes[pos - 1]
 	IsSpace(prev) || prev == 59 || prev == 124 || prev == 38 || prev == 40
 }
 
 @NoGC
 fun IsYamlCommentStart(bytes: Slice[U8], pos: I64) -> Bool {
-	if pos == 0 { return true }
+	if pos == 0 {
+		return true
+	}
 	IsSpace(bytes[pos - 1])
 }
 
@@ -351,7 +381,9 @@ fun ScanNextToken(lang: Lang, bytes: Slice[U8], pos: I64) -> Token {
 		.Rust => {
 			if c == 114 {
 				let rawEnd = ScanRustRawString(bytes, pos)
-				if rawEnd > pos { return Token{ kind: .String; start: pos; end: rawEnd } }
+				if rawEnd > pos {
+					return Token{ kind: .String; start: pos; end: rawEnd }
+				}
 			}
 			if c == 98 && pos + 1 < n && bytes[pos + 1] == 34 {
 				return Token{
@@ -411,7 +443,9 @@ fun ScanNextToken(lang: Lang, bytes: Slice[U8], pos: I64) -> Token {
 		match lang {
 			.Rust => {
 				let endPos = ScanRustChar(bytes, pos)
-				if endPos > pos + 1 { return Token{ kind: .String; start: pos; end: endPos } }
+				if endPos > pos + 1 {
+					return Token{ kind: .String; start: pos; end: endPos }
+				}
 				return Token{ kind: .Punct; start: pos; end: endPos }
 			}
 			.Sql => return Token{
@@ -468,7 +502,7 @@ fun ScanNextToken(lang: Lang, bytes: Slice[U8], pos: I64) -> Token {
 				}
 				if IsIdentStart(bytes[pos + 1]) || IsDigit(bytes[pos + 1]) {
 					var i = pos + 2
-					for i < n && ClassOf(bytes[i]) & CHAR_IDENT_CONT != 0 {
+					for i < n && (ClassOf(bytes[i]) & CHAR_IDENT_CONT) != 0 {
 						i += 1
 					}
 					return Token{ kind: .Ident; start: pos; end: i }
@@ -491,10 +525,11 @@ fun ScanNextToken(lang: Lang, bytes: Slice[U8], pos: I64) -> Token {
 	}
 
 	// 7. Identifiers, keywords, and built-in types.
-	if IsIdentStart(c) || (match lang {
-		.Ts => c == 36
-		_ => false
-	}) {
+	if IsIdentStart(c) ||
+			(match lang {
+			.Ts => c == 36
+			_ => false
+		}) {
 		var i = pos + 1
 		for i < n && IsIdentCont(bytes[i], lang) {
 			i += 1
@@ -505,14 +540,14 @@ fun ScanNextToken(lang: Lang, bytes: Slice[U8], pos: I64) -> Token {
 
 	// 8. Punctuation and operators.
 	let cls = ClassOf(c)
-	if cls & CHAR_PUNCT != 0 {
+	if (cls & CHAR_PUNCT) != 0 {
 		// Treat `::` and `..` as operators when doubled in code languages.
 		if (c == 58 || c == 46) && pos + 1 < n && bytes[pos + 1] == c {
 			return Token{ kind: .Operator; start: pos; end: pos + 2 }
 		}
 		return Token{ kind: .Punct; start: pos; end: pos + 1 }
 	}
-	if cls & CHAR_OP != 0 {
+	if (cls & CHAR_OP) != 0 {
 		return Token{ kind: .Operator; start: pos; end: ScanOperator(bytes, pos) }
 	}
 
@@ -529,8 +564,10 @@ pub fun Tokenize(lang: String, src: String) -> List[Token] ! HighlightError {
 	}
 	let normLang = ParseLang(lang.Bytes())
 	let n = bytes.Len()
-	if n == 0 { return .Ok(List[Token].New()) }
-	var out = List[Token].WithCapacity(n / 4 + 4)
+	if n == 0 {
+		return .Ok(List[Token].New())
+	}
+	let out = List[Token].WithCapacity(n / 4 + 4)
 	var pos = 0
 	for pos < n {
 		let tok = ScanNextToken(normLang, bytes, pos)

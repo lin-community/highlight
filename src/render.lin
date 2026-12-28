@@ -88,8 +88,36 @@ fun AnsiPrefix(kind: TokenKind) -> Slice[U8] {
 /// Returns the CSS stylesheet for the selected `Lin Cyan Editorial` theme.
 pub fun ThemeCss(theme: HighlightTheme) -> String {
 	match theme {
-		.LinCyanLight => ".hl.hl-light{background:#FFFFFF;color:#0F172A;border:1px solid #E2E8F0;border-radius:10px;padding:16px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;line-height:1.45;margin:0}\n.hl.hl-light code{background:transparent;font-family:inherit}\n.hl.hl-light .hl-ln{display:inline-block;min-width:2.5em;padding-right:16px;text-align:right;color:#64748B;font-variant-numeric:tabular-nums;user-select:none}\n.hl.hl-light .hl-kw{color:#0EA5E9;font-weight:600}\n.hl.hl-light .hl-ty{color:#06B6D4}\n.hl.hl-light .hl-str{color:#10B981}\n.hl.hl-light .hl-num{color:#F59E0B}\n.hl.hl-light .hl-com{color:#64748B;font-style:italic}\n.hl.hl-light .hl-op{color:#F43F5E}\n.hl.hl-light .hl-id{color:#0F172A}\n.hl.hl-light .hl-punc{color:#64748B}\n.hl-surface{background:#F8FAFC;padding:16px;border-radius:10px}\n"
-		.LinCyanDark => ".hl.hl-dark{background:#0F172A;color:#F1F5F9;border:1px solid #1E293B;border-radius:10px;padding:16px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;line-height:1.45;margin:0}\n.hl.hl-dark code{background:transparent;font-family:inherit}\n.hl.hl-dark .hl-ln{display:inline-block;min-width:2.5em;padding-right:16px;text-align:right;color:#94A3B8;font-variant-numeric:tabular-nums;user-select:none}\n.hl.hl-dark .hl-kw{color:#38BDF8;font-weight:600}\n.hl.hl-dark .hl-ty{color:#22D3EE}\n.hl.hl-dark .hl-str{color:#34D399}\n.hl.hl-dark .hl-num{color:#FBBF24}\n.hl.hl-dark .hl-com{color:#94A3B8;font-style:italic}\n.hl.hl-dark .hl-op{color:#FB7185}\n.hl.hl-dark .hl-id{color:#F1F5F9}\n.hl.hl-dark .hl-punc{color:#94A3B8}\n.hl-surface{background:#0B1220;padding:16px;border-radius:10px}\n"
+		.LinCyanLight => """
+			.hl.hl-light{background:#FFFFFF;color:#0F172A;border:1px solid #E2E8F0;border-radius:10px;padding:16px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;line-height:1.45;margin:0}
+			.hl.hl-light code{background:transparent;font-family:inherit}
+			.hl.hl-light .hl-ln{display:inline-block;min-width:2.5em;padding-right:16px;text-align:right;color:#64748B;font-variant-numeric:tabular-nums;user-select:none}
+			.hl.hl-light .hl-kw{color:#0EA5E9;font-weight:600}
+			.hl.hl-light .hl-ty{color:#06B6D4}
+			.hl.hl-light .hl-str{color:#10B981}
+			.hl.hl-light .hl-num{color:#F59E0B}
+			.hl.hl-light .hl-com{color:#64748B;font-style:italic}
+			.hl.hl-light .hl-op{color:#F43F5E}
+			.hl.hl-light .hl-id{color:#0F172A}
+			.hl.hl-light .hl-punc{color:#64748B}
+			.hl-surface{background:#F8FAFC;padding:16px;border-radius:10px}
+
+			"""
+		.LinCyanDark => """
+			.hl.hl-dark{background:#0F172A;color:#F1F5F9;border:1px solid #1E293B;border-radius:10px;padding:16px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;line-height:1.45;margin:0}
+			.hl.hl-dark code{background:transparent;font-family:inherit}
+			.hl.hl-dark .hl-ln{display:inline-block;min-width:2.5em;padding-right:16px;text-align:right;color:#94A3B8;font-variant-numeric:tabular-nums;user-select:none}
+			.hl.hl-dark .hl-kw{color:#38BDF8;font-weight:600}
+			.hl.hl-dark .hl-ty{color:#22D3EE}
+			.hl.hl-dark .hl-str{color:#34D399}
+			.hl.hl-dark .hl-num{color:#FBBF24}
+			.hl.hl-dark .hl-com{color:#94A3B8;font-style:italic}
+			.hl.hl-dark .hl-op{color:#FB7185}
+			.hl.hl-dark .hl-id{color:#F1F5F9}
+			.hl.hl-dark .hl-punc{color:#94A3B8}
+			.hl-surface{background:#0B1220;padding:16px;border-radius:10px}
+
+			"""
 	}
 }
 
@@ -194,7 +222,9 @@ pub fun HighlightAnsi(lang: String, src: String, noColor: Bool) -> String ! High
 	if let .Some(err) = CheckLimit(bytes.Len(), HighlightLimits{}) {
 		return .Err(err)
 	}
-	if noColor || bytes.Len() == 0 { return .Ok(src) }
+	if noColor || bytes.Len() == 0 {
+		return .Ok(src)
+	}
 	let normLang = ParseLang(lang.Bytes())
 	let n = bytes.Len()
 	var dst = List[U8].WithCapacity(n * 2 + 32)
