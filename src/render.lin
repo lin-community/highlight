@@ -1,35 +1,45 @@
 //! XSS-safe HTML renderer, `Lin Cyan Editorial` CSS themes, and 24-bit ANSI renderer.
 
 fun AppendSlice(var dst: List[U8], src: Slice[U8]) {
-	let n = src.Len()
-	var i = 0
-	for i < n {
-		dst.Push(src[i])
-		i += 1
+	if src.Len() > 0 {
+		dst.AppendSlice(src)
 	}
 }
 
 fun AppendHtmlEscapedSpan(var dst: List[U8], bytes: Slice[U8], start: I64, end: I64) {
+	var chunkStart = start
 	var i = start
 	for i < end {
 		let b = bytes[i]
-		match b {
-			38 => AppendSlice(var dst, b"&amp;")
-			60 => AppendSlice(var dst, b"&lt;")
-			62 => AppendSlice(var dst, b"&gt;")
-			34 => AppendSlice(var dst, b"&quot;")
-			39 => AppendSlice(var dst, b"&#39;")
-			_ => dst.Push(b)
+		if b == 38u8 || b == 60u8 || b == 62u8 || b == 34u8 || b == 39u8 {
+			if i > chunkStart {
+				dst.AppendSlice(bytes[chunkStart..i])
+			}
+			if b == 38u8 {
+				dst.AppendSlice(b"&amp;")
+			} else if b == 60u8 {
+				dst.AppendSlice(b"&lt;")
+			} else if b == 62u8 {
+				dst.AppendSlice(b"&gt;")
+			} else if b == 34u8 {
+				dst.AppendSlice(b"&quot;")
+			} else {
+				dst.AppendSlice(b"&#39;")
+			}
+			i += 1
+			chunkStart = i
+		} else {
+			i += 1
 		}
-		i += 1
+	}
+	if chunkStart < end {
+		dst.AppendSlice(bytes[chunkStart..end])
 	}
 }
 
 fun AppendRawSpan(var dst: List[U8], bytes: Slice[U8], start: I64, end: I64) {
-	var i = start
-	for i < end {
-		dst.Push(bytes[i])
-		i += 1
+	if end > start {
+		dst.AppendSlice(bytes[start..end])
 	}
 }
 
