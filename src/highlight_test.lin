@@ -588,3 +588,105 @@ fun TestLargePayloadStress(t: ^testing.Test) {
 	t.Assert(Contains(html, #"\&quot;world\&quot;"#), "large payload HTML escaped")
 	t.Assert(html.Bytes().Len() > big.Bytes().Len(), "large payload HTML expanded")
 }
+
+@Test
+fun TestIntoAndWithLimitsApisParityAndPrefix(t: ^testing.Test) {
+	let src = """
+		pub fun Check(a: I64, b: String) -> Bool {
+			// <script>alert("x" & 'y')</script>
+			a >= 10 && b != ""
+		}
+		"""
+	let opts = HighlightOptions{ theme: .LinCyanDark; lineNumbers: true }
+
+	// TokenizeInto & TokenizeWithLimits parity + prefix preservation.
+	let tokExpected = MustTokenize(t, "lin", src)
+	let tokDst: List[Token] = [Token{ kind: .Plain; start: 0; end: 0 }]
+	let tokCount = match TokenizeInto("lin", src, tokDst) {
+		.Ok(n) => n
+		.Err(e) => {
+			t.Fail("TokenizeInto failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(tokCount, tokExpected.Len())
+	t.Equal(tokDst.Len(), tokExpected.Len() + 1)
+	match TokenizeWithLimits("lin", src, HighlightLimits{ maxBytes: 4 }) {
+		.Ok(_) => t.Fail("TokenizeWithLimits must reject > maxBytes")
+		.Err(e) => t.Assert(e.kind == HighlightErrorKind.LimitExceeded, "LimitExceeded expected")
+	}
+	let keepTokLen = tokDst.Len()
+	match TokenizeIntoWithLimits("lin", src, HighlightLimits{ maxBytes: 4 }, tokDst) {
+		.Ok(_) => t.Fail("TokenizeIntoWithLimits must reject > maxBytes")
+		.Err(e) => t.Assert(e.kind == HighlightErrorKind.LimitExceeded, "LimitExceeded expected")
+	}
+	t.Equal(tokDst.Len(), keepTokLen)
+
+	// HighlightHtmlInto parity + prefix preservation + error rollback.
+	let htmlExpected = MustHtml(t, "lin", src, opts)
+	let htmlDst: List[U8] = [b'P', b'R', b'E']
+	let htmlN = match HighlightHtmlInto("lin", src, opts, htmlDst) {
+		.Ok(n) => n
+		.Err(e) => {
+			t.Fail("HighlightHtmlInto failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(htmlN, htmlExpected.Bytes().Len())
+	t.Equal(htmlDst.Len(), 3 + htmlExpected.Bytes().Len())
+	t.Assert(htmlDst.AsSlice()[0..3] == b"PRE", "HighlightHtmlInto must preserve prefix")
+	t.Assert(htmlDst.AsSlice()[3..htmlDst.Len()] == htmlExpected.Bytes(), "HighlightHtmlInto must match HighlightHtml")
+	match HighlightHtmlInto("lin", src, HighlightOptions{ limits: HighlightLimits{ maxBytes: 4 } }, htmlDst) {
+		.Ok(_) => t.Fail("HighlightHtmlInto must reject > maxBytes")
+		.Err(e) => t.Assert(e.kind == HighlightErrorKind.LimitExceeded, "LimitExceeded expected")
+	}
+	t.Equal(htmlDst.Len(), 3 + htmlExpected.Bytes().Len())
+
+	// HighlightAnsiInto & HighlightAnsiWithLimits parity + noColor.
+	let ansiExpected = match HighlightAnsi("lin", src, false) {
+		.Ok(s) => s
+		.Err(e) => {
+			t.Fail("HighlightAnsi failed: " + e.ToString())
+			return
+		}
+	}
+	let ansiDst: List[U8] = [b'A', b':']
+	let ansiN = match HighlightAnsiInto("lin", src, false, ansiDst) {
+		.Ok(n) => n
+		.Err(e) => {
+			t.Fail("HighlightAnsiInto failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(ansiN, ansiExpected.Bytes().Len())
+	t.Assert(ansiDst.AsSlice()[2..ansiDst.Len()] == ansiExpected.Bytes(), "HighlightAnsiInto must match HighlightAnsi")
+	let noColorDst: List[U8] = []
+	let ncN = match HighlightAnsiInto("lin", src, true, noColorDst) {
+		.Ok(n) => n
+		.Err(e) => {
+			t.Fail("HighlightAnsiInto noColor failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(ncN, src.Bytes().Len())
+	t.Assert(noColorDst.AsSlice() == src.Bytes(), "noColor must emit exact input")
+	match HighlightAnsiWithLimits("lin", src, false, HighlightLimits{ maxBytes: 4 }) {
+		.Ok(_) => t.Fail("HighlightAnsiWithLimits must reject > maxBytes")
+		.Err(e) => t.Assert(e.kind == HighlightErrorKind.LimitExceeded, "LimitExceeded expected")
+	}
+
+	// SIMD HTML escape path (>= 32 bytes) on Plain fallback + SQL quoted ident + Bash ${...} + Rust lifetime `'a`.
+	let longXss = #"0123456789abcdef0123456789abcdef<script>alert("x" & 'y')</script>0123456789abcdef"#
+	let plainHtml = MustHtml(t, "unknown", longXss, HighlightOptions{ lineNumbers: false })
+	t.Assert(!Contains(plainHtml, "<script>"), "Plain SIMD escape must escape <script>")
+	t.Assert(
+		Contains(plainHtml, "&lt;script&gt;alert(&quot;x&quot; &amp; &#39;y&#39;)&lt;/script&gt;"),
+		"exact entities",
+	)
+	let sqlHtml = MustHtml(t, "sql", #"SELECT "a<b&c" FROM tbl"#, HighlightOptions{ lineNumbers: true })
+	t.Assert(Contains(sqlHtml, "&quot;a&lt;b&amp;c&quot;"), "SQL quoted ident must be HTML-escaped")
+	let bashHtml = MustHtml(t, "bash", #"echo ${FOO:-<bar>&'baz'}"#, HighlightOptions{ lineNumbers: true })
+	t.Assert(Contains(bashHtml, "&lt;bar&gt;&amp;&#39;baz&#39;"), "Bash variable expansion must be HTML-escaped")
+	let rustHtml = MustHtml(t, "rust", "fn f<'a>(x: &'a str) -> &'a str { x }", HighlightOptions{ lineNumbers: true })
+	t.Assert(Contains(rustHtml, #"<span class="hl-punc">&#39;</span>"#), "Rust lifetime quote must be HTML-escaped")
+}

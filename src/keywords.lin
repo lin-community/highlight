@@ -1,5 +1,150 @@
-//! Zero-allocation `@NoGC` keyword and built-in type classifiers for all 10 languages.
+//! Zero-allocation `@NoGC` packed-`U64` O(1) keyword and built-in type classifiers for all 10 languages.
 
+const ASCII_LOWER_LUT: Slice[U8] = [
+	0u8, 1u8, 2u8, 3u8, 4u8, 5u8, 6u8, 7u8, 8u8, 9u8, 10u8, 11u8, 12u8, 13u8, 14u8, 15u8, 16u8,
+	17u8, 18u8, 19u8, 20u8, 21u8, 22u8, 23u8, 24u8, 25u8, 26u8, 27u8, 28u8, 29u8, 30u8, 31u8, 32u8,
+	33u8, 34u8, 35u8, 36u8, 37u8, 38u8, 39u8, 40u8, 41u8, 42u8, 43u8, 44u8, 45u8, 46u8, 47u8, 48u8,
+	49u8, 50u8, 51u8, 52u8, 53u8, 54u8, 55u8, 56u8, 57u8, 58u8, 59u8, 60u8, 61u8, 62u8, 63u8, 64u8,
+	97u8, 98u8, 99u8, 100u8, 101u8, 102u8, 103u8, 104u8, 105u8, 106u8, 107u8, 108u8, 109u8, 110u8,
+	111u8, 112u8, 113u8, 114u8, 115u8, 116u8, 117u8, 118u8, 119u8, 120u8, 121u8, 122u8, 91u8, 92u8,
+	93u8, 94u8, 95u8, 96u8, 97u8, 98u8, 99u8, 100u8, 101u8, 102u8, 103u8, 104u8, 105u8, 106u8,
+	107u8, 108u8, 109u8, 110u8, 111u8, 112u8, 113u8, 114u8, 115u8, 116u8, 117u8, 118u8, 119u8,
+	120u8, 121u8, 122u8, 123u8, 124u8, 125u8, 126u8, 127u8, 128u8, 129u8, 130u8, 131u8, 132u8,
+	133u8, 134u8, 135u8, 136u8, 137u8, 138u8, 139u8, 140u8, 141u8, 142u8, 143u8, 144u8, 145u8,
+	146u8, 147u8, 148u8, 149u8, 150u8, 151u8, 152u8, 153u8, 154u8, 155u8, 156u8, 157u8, 158u8,
+	159u8, 160u8, 161u8, 162u8, 163u8, 164u8, 165u8, 166u8, 167u8, 168u8, 169u8, 170u8, 171u8,
+	172u8, 173u8, 174u8, 175u8, 176u8, 177u8, 178u8, 179u8, 180u8, 181u8, 182u8, 183u8, 184u8,
+	185u8, 186u8, 187u8, 188u8, 189u8, 190u8, 191u8, 192u8, 193u8, 194u8, 195u8, 196u8, 197u8,
+	198u8, 199u8, 200u8, 201u8, 202u8, 203u8, 204u8, 205u8, 206u8, 207u8, 208u8, 209u8, 210u8,
+	211u8, 212u8, 213u8, 214u8, 215u8, 216u8, 217u8, 218u8, 219u8, 220u8, 221u8, 222u8, 223u8,
+	224u8, 225u8, 226u8, 227u8, 228u8, 229u8, 230u8, 231u8, 232u8, 233u8, 234u8, 235u8, 236u8,
+	237u8, 238u8, 239u8, 240u8, 241u8, 242u8, 243u8, 244u8, 245u8, 246u8, 247u8, 248u8, 249u8,
+	250u8, 251u8, 252u8, 253u8, 254u8, 255u8,
+]
+
+@Inline
+@NoGC
+fun Pack2(bytes: Slice[U8], start: I64) -> U64 {
+	((bytes[start + 0] as U64) << 8u64) | (bytes[start + 1] as U64)
+}
+
+@Inline
+@NoGC
+fun Pack3(bytes: Slice[U8], start: I64) -> U64 {
+	((bytes[start + 0] as U64) << 16u64) | ((bytes[start + 1] as U64) << 8u64) | (bytes[start + 2] as U64)
+}
+
+@Inline
+@NoGC
+fun Pack4(bytes: Slice[U8], start: I64) -> U64 {
+	((bytes[start + 0] as U64) << 24u64) | ((bytes[start + 1] as U64) << 16u64) |
+		((bytes[start + 2] as U64) << 8u64) | (bytes[start + 3] as U64)
+}
+
+@Inline
+@NoGC
+fun Pack5(bytes: Slice[U8], start: I64) -> U64 {
+	((bytes[start + 0] as U64) << 32u64) | ((bytes[start + 1] as U64) << 24u64) |
+		((bytes[start + 2] as U64) << 16u64) | ((bytes[start + 3] as U64) << 8u64) |
+		(bytes[start + 4] as U64)
+}
+
+@Inline
+@NoGC
+fun Pack6(bytes: Slice[U8], start: I64) -> U64 {
+	((bytes[start + 0] as U64) << 40u64) | ((bytes[start + 1] as U64) << 32u64) |
+		((bytes[start + 2] as U64) << 24u64) | ((bytes[start + 3] as U64) << 16u64) |
+		((bytes[start + 4] as U64) << 8u64) | (bytes[start + 5] as U64)
+}
+
+@Inline
+@NoGC
+fun Pack7(bytes: Slice[U8], start: I64) -> U64 {
+	((bytes[start + 0] as U64) << 48u64) | ((bytes[start + 1] as U64) << 40u64) |
+		((bytes[start + 2] as U64) << 32u64) | ((bytes[start + 3] as U64) << 24u64) |
+		((bytes[start + 4] as U64) << 16u64) | ((bytes[start + 5] as U64) << 8u64) |
+		(bytes[start + 6] as U64)
+}
+
+@Inline
+@NoGC
+fun Pack8(bytes: Slice[U8], start: I64) -> U64 {
+	((bytes[start + 0] as U64) << 56u64) | ((bytes[start + 1] as U64) << 48u64) |
+		((bytes[start + 2] as U64) << 40u64) | ((bytes[start + 3] as U64) << 32u64) |
+		((bytes[start + 4] as U64) << 24u64) | ((bytes[start + 5] as U64) << 16u64) |
+		((bytes[start + 6] as U64) << 8u64) | (bytes[start + 7] as U64)
+}
+
+@Inline
+@NoGC
+fun PackLower2(bytes: Slice[U8], start: I64) -> U64 {
+	((ASCII_LOWER_LUT[bytes[start + 0] as I64] as U64) << 8u64) | (ASCII_LOWER_LUT[bytes[start + 1] as I64] as U64)
+}
+
+@Inline
+@NoGC
+fun PackLower3(bytes: Slice[U8], start: I64) -> U64 {
+	((ASCII_LOWER_LUT[bytes[start + 0] as I64] as U64) << 16u64) |
+		((ASCII_LOWER_LUT[bytes[start + 1] as I64] as U64) << 8u64) |
+		(ASCII_LOWER_LUT[bytes[start + 2] as I64] as U64)
+}
+
+@Inline
+@NoGC
+fun PackLower4(bytes: Slice[U8], start: I64) -> U64 {
+	((ASCII_LOWER_LUT[bytes[start + 0] as I64] as U64) << 24u64) |
+		((ASCII_LOWER_LUT[bytes[start + 1] as I64] as U64) << 16u64) |
+		((ASCII_LOWER_LUT[bytes[start + 2] as I64] as U64) << 8u64) |
+		(ASCII_LOWER_LUT[bytes[start + 3] as I64] as U64)
+}
+
+@Inline
+@NoGC
+fun PackLower5(bytes: Slice[U8], start: I64) -> U64 {
+	((ASCII_LOWER_LUT[bytes[start + 0] as I64] as U64) << 32u64) |
+		((ASCII_LOWER_LUT[bytes[start + 1] as I64] as U64) << 24u64) |
+		((ASCII_LOWER_LUT[bytes[start + 2] as I64] as U64) << 16u64) |
+		((ASCII_LOWER_LUT[bytes[start + 3] as I64] as U64) << 8u64) |
+		(ASCII_LOWER_LUT[bytes[start + 4] as I64] as U64)
+}
+
+@Inline
+@NoGC
+fun PackLower6(bytes: Slice[U8], start: I64) -> U64 {
+	((ASCII_LOWER_LUT[bytes[start + 0] as I64] as U64) << 40u64) |
+		((ASCII_LOWER_LUT[bytes[start + 1] as I64] as U64) << 32u64) |
+		((ASCII_LOWER_LUT[bytes[start + 2] as I64] as U64) << 24u64) |
+		((ASCII_LOWER_LUT[bytes[start + 3] as I64] as U64) << 16u64) |
+		((ASCII_LOWER_LUT[bytes[start + 4] as I64] as U64) << 8u64) |
+		(ASCII_LOWER_LUT[bytes[start + 5] as I64] as U64)
+}
+
+@Inline
+@NoGC
+fun PackLower7(bytes: Slice[U8], start: I64) -> U64 {
+	((ASCII_LOWER_LUT[bytes[start + 0] as I64] as U64) << 48u64) |
+		((ASCII_LOWER_LUT[bytes[start + 1] as I64] as U64) << 40u64) |
+		((ASCII_LOWER_LUT[bytes[start + 2] as I64] as U64) << 32u64) |
+		((ASCII_LOWER_LUT[bytes[start + 3] as I64] as U64) << 24u64) |
+		((ASCII_LOWER_LUT[bytes[start + 4] as I64] as U64) << 16u64) |
+		((ASCII_LOWER_LUT[bytes[start + 5] as I64] as U64) << 8u64) |
+		(ASCII_LOWER_LUT[bytes[start + 6] as I64] as U64)
+}
+
+@Inline
+@NoGC
+fun PackLower8(bytes: Slice[U8], start: I64) -> U64 {
+	((ASCII_LOWER_LUT[bytes[start + 0] as I64] as U64) << 56u64) |
+		((ASCII_LOWER_LUT[bytes[start + 1] as I64] as U64) << 48u64) |
+		((ASCII_LOWER_LUT[bytes[start + 2] as I64] as U64) << 40u64) |
+		((ASCII_LOWER_LUT[bytes[start + 3] as I64] as U64) << 32u64) |
+		((ASCII_LOWER_LUT[bytes[start + 4] as I64] as U64) << 24u64) |
+		((ASCII_LOWER_LUT[bytes[start + 5] as I64] as U64) << 16u64) |
+		((ASCII_LOWER_LUT[bytes[start + 6] as I64] as U64) << 8u64) |
+		(ASCII_LOWER_LUT[bytes[start + 7] as I64] as U64)
+}
+
+@Inline
 @NoGC
 fun SpanEq(bytes: Slice[U8], start: I64, end: I64, lit: Slice[U8]) -> Bool {
 	let n = end - start
@@ -16,6 +161,7 @@ fun SpanEq(bytes: Slice[U8], start: I64, end: I64, lit: Slice[U8]) -> Bool {
 	true
 }
 
+@Inline
 @NoGC
 fun SpanEqLower(bytes: Slice[U8], start: I64, end: I64, lit: Slice[U8]) -> Bool {
 	let n = end - start
@@ -24,7 +170,7 @@ fun SpanEqLower(bytes: Slice[U8], start: I64, end: I64, lit: Slice[U8]) -> Bool 
 	}
 	var i = 0
 	for i < n {
-		if AsciiLower(bytes[start + i]) != lit[i] {
+		if ASCII_LOWER_LUT[bytes[start + i] as I64] != lit[i] {
 			return false
 		}
 		i += 1
@@ -36,77 +182,64 @@ fun SpanEqLower(bytes: Slice[U8], start: I64, end: I64, lit: Slice[U8]) -> Bool 
 fun ClassifyLin(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 	match end - start {
 		2 => {
-			if SpanEq(bytes, start, end, b"as") || SpanEq(bytes, start, end, b"if") ||
-					SpanEq(bytes, start, end, b"in") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"I8") || SpanEq(bytes, start, end, b"U8") {
-				return .Type
+			let w = Pack2(bytes, start)
+			match w {
+				0x6173u64 | 0x6966u64 | 0x696Eu64 => return .Keyword
+				0x4938u64 | 0x5538u64 => return .Type
+				_ => {}
 			}
 		}
 		3 => {
-			if SpanEq(bytes, start, end, b"pub") || SpanEq(bytes, start, end, b"fun") ||
-					SpanEq(bytes, start, end, b"let") || SpanEq(bytes, start, end, b"var") ||
-					SpanEq(bytes, start, end, b"for") || SpanEq(bytes, start, end, b"box") ||
-					SpanEq(bytes, start, end, b"try") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"I16") || SpanEq(bytes, start, end, b"I32") ||
-					SpanEq(bytes, start, end, b"I64") || SpanEq(bytes, start, end, b"U16") ||
-					SpanEq(bytes, start, end, b"U32") || SpanEq(bytes, start, end, b"U64") ||
-					SpanEq(bytes, start, end, b"F32") || SpanEq(bytes, start, end, b"F64") ||
-					SpanEq(bytes, start, end, b"Map") || SpanEq(bytes, start, end, b"Set") ||
-					SpanEq(bytes, start, end, b"Any") {
-				return .Type
+			let w = Pack3(bytes, start)
+			match w {
+				0x626F78u64 | 0x666F72u64 | 0x66756Eu64 | 0x6C6574u64 | 0x707562u64 |
+					0x747279u64 | 0x766172u64 => return .Keyword
+				0x416E79u64 | 0x463332u64 | 0x463634u64 | 0x493136u64 | 0x493332u64 |
+					0x493634u64 | 0x4D6170u64 | 0x536574u64 | 0x553136u64 | 0x553332u64 |
+					0x553634u64 => return .Type
+				_ => {}
 			}
 		}
 		4 => {
-			if SpanEq(bytes, start, end, b"enum") || SpanEq(bytes, start, end, b"impl") ||
-					SpanEq(bytes, start, end, b"type") || SpanEq(bytes, start, end, b"else") ||
-					SpanEq(bytes, start, end, b"true") || SpanEq(bytes, start, end, b"null") ||
-					SpanEq(bytes, start, end, b"self") || SpanEq(bytes, start, end, b"Self") ||
-					SpanEq(bytes, start, end, b"test") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"I128") || SpanEq(bytes, start, end, b"U128") ||
-					SpanEq(bytes, start, end, b"Bool") || SpanEq(bytes, start, end, b"Char") ||
-					SpanEq(bytes, start, end, b"Unit") || SpanEq(bytes, start, end, b"List") {
-				return .Type
+			let w = Pack4(bytes, start)
+			match w {
+				0x53656C66u64 | 0x656C7365u64 | 0x656E756Du64 | 0x696D706Cu64 | 0x6E756C6Cu64 |
+					0x73656C66u64 | 0x74657374u64 | 0x74727565u64 | 0x74797065u64 => return .Keyword
+				0x426F6F6Cu64 | 0x43686172u64 | 0x49313238u64 | 0x4C697374u64 | 0x55313238u64 | 0x556E6974u64 => return .Type
+				_ => {}
 			}
 		}
 		5 => {
-			if SpanEq(bytes, start, end, b"const") || SpanEq(bytes, start, end, b"trait") ||
-					SpanEq(bytes, start, end, b"match") || SpanEq(bytes, start, end, b"break") ||
-					SpanEq(bytes, start, end, b"defer") || SpanEq(bytes, start, end, b"spawn") ||
-					SpanEq(bytes, start, end, b"false") || SpanEq(bytes, start, end, b"where") ||
-					SpanEq(bytes, start, end, b"async") || SpanEq(bytes, start, end, b"await") ||
-					SpanEq(bytes, start, end, b"catch") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"Bytes") || SpanEq(bytes, start, end, b"Slice") ||
-					SpanEq(bytes, start, end, b"Array") || SpanEq(bytes, start, end, b"Never") {
-				return .Type
+			let w = Pack5(bytes, start)
+			match w {
+				0x6173796E63u64 | 0x6177616974u64 | 0x627265616Bu64 | 0x6361746368u64 |
+					0x636F6E7374u64 | 0x6465666572u64 | 0x66616C7365u64 | 0x6D61746368u64 |
+					0x737061776Eu64 | 0x7472616974u64 | 0x7768657265u64 => return .Keyword
+				0x4172726179u64 | 0x4279746573u64 | 0x4E65766572u64 | 0x536C696365u64 => return .Type
+				_ => {}
 			}
 		}
 		6 => {
-			if SpanEq(bytes, start, end, b"struct") || SpanEq(bytes, start, end, b"import") ||
-					SpanEq(bytes, start, end, b"return") || SpanEq(bytes, start, end, b"unsafe") ||
-					SpanEq(bytes, start, end, b"extern") || SpanEq(bytes, start, end, b"module") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"String") || SpanEq(bytes, start, end, b"Option") ||
-					SpanEq(bytes, start, end, b"Result") {
-				return .Type
+			let w = Pack6(bytes, start)
+			match w {
+				0x65787465726Eu64 | 0x696D706F7274u64 | 0x6D6F64756C65u64 | 0x72657475726Eu64 |
+					0x737472756374u64 | 0x756E73616665u64 => return .Keyword
+				0x4F7074696F6Eu64 | 0x526573756C74u64 | 0x537472696E67u64 => return .Type
+				_ => {}
 			}
 		}
 		7 => {
-			if SpanEq(bytes, start, end, b"Channel") {
-				return .Type
+			let w = Pack7(bytes, start)
+			match w {
+				0x4368616E6E656Cu64 => return .Type
+				_ => {}
 			}
 		}
 		8 => {
-			if SpanEq(bytes, start, end, b"continue") {
-				return .Keyword
+			let w = Pack8(bytes, start)
+			match w {
+				0x636F6E74696E7565u64 => return .Keyword
+				_ => {}
 			}
 		}
 		_ => {}
@@ -118,79 +251,65 @@ fun ClassifyLin(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 fun ClassifyRust(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 	match end - start {
 		2 => {
-			if SpanEq(bytes, start, end, b"fn") || SpanEq(bytes, start, end, b"if") ||
-					SpanEq(bytes, start, end, b"in") || SpanEq(bytes, start, end, b"as") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"i8") || SpanEq(bytes, start, end, b"u8") {
-				return .Type
+			let w = Pack2(bytes, start)
+			match w {
+				0x6173u64 | 0x666Eu64 | 0x6966u64 | 0x696Eu64 => return .Keyword
+				0x6938u64 | 0x7538u64 => return .Type
+				_ => {}
 			}
 		}
 		3 => {
-			if SpanEq(bytes, start, end, b"let") || SpanEq(bytes, start, end, b"mut") ||
-					SpanEq(bytes, start, end, b"use") || SpanEq(bytes, start, end, b"mod") ||
-					SpanEq(bytes, start, end, b"pub") || SpanEq(bytes, start, end, b"for") ||
-					SpanEq(bytes, start, end, b"ref") || SpanEq(bytes, start, end, b"dyn") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"i16") || SpanEq(bytes, start, end, b"i32") ||
-					SpanEq(bytes, start, end, b"i64") || SpanEq(bytes, start, end, b"u16") ||
-					SpanEq(bytes, start, end, b"u32") || SpanEq(bytes, start, end, b"u64") ||
-					SpanEq(bytes, start, end, b"f32") || SpanEq(bytes, start, end, b"f64") ||
-					SpanEq(bytes, start, end, b"str") || SpanEq(bytes, start, end, b"Vec") ||
-					SpanEq(bytes, start, end, b"Box") || SpanEq(bytes, start, end, b"Arc") {
-				return .Type
+			let w = Pack3(bytes, start)
+			match w {
+				0x64796Eu64 | 0x666F72u64 | 0x6C6574u64 | 0x6D6F64u64 | 0x6D7574u64 |
+					0x707562u64 | 0x726566u64 | 0x757365u64 => return .Keyword
+				0x417263u64 | 0x426F78u64 | 0x566563u64 | 0x663332u64 | 0x663634u64 |
+					0x693136u64 | 0x693332u64 | 0x693634u64 | 0x737472u64 | 0x753136u64 |
+					0x753332u64 | 0x753634u64 => return .Type
+				_ => {}
 			}
 		}
 		4 => {
-			if SpanEq(bytes, start, end, b"enum") || SpanEq(bytes, start, end, b"impl") ||
-					SpanEq(bytes, start, end, b"type") || SpanEq(bytes, start, end, b"self") ||
-					SpanEq(bytes, start, end, b"Self") || SpanEq(bytes, start, end, b"else") ||
-					SpanEq(bytes, start, end, b"loop") || SpanEq(bytes, start, end, b"move") ||
-					SpanEq(bytes, start, end, b"true") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"i128") || SpanEq(bytes, start, end, b"u128") ||
-					SpanEq(bytes, start, end, b"bool") || SpanEq(bytes, start, end, b"char") {
-				return .Type
+			let w = Pack4(bytes, start)
+			match w {
+				0x53656C66u64 | 0x656C7365u64 | 0x656E756Du64 | 0x696D706Cu64 | 0x6C6F6F70u64 |
+					0x6D6F7665u64 | 0x73656C66u64 | 0x74727565u64 | 0x74797065u64 => return .Keyword
+				0x626F6F6Cu64 | 0x63686172u64 | 0x69313238u64 | 0x75313238u64 => return .Type
+				_ => {}
 			}
 		}
 		5 => {
-			if SpanEq(bytes, start, end, b"const") || SpanEq(bytes, start, end, b"trait") ||
-					SpanEq(bytes, start, end, b"crate") || SpanEq(bytes, start, end, b"super") ||
-					SpanEq(bytes, start, end, b"match") || SpanEq(bytes, start, end, b"while") ||
-					SpanEq(bytes, start, end, b"break") || SpanEq(bytes, start, end, b"async") ||
-					SpanEq(bytes, start, end, b"await") || SpanEq(bytes, start, end, b"where") ||
-					SpanEq(bytes, start, end, b"false") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"isize") || SpanEq(bytes, start, end, b"usize") ||
-					SpanEq(bytes, start, end, b"Slice") {
-				return .Type
+			let w = Pack5(bytes, start)
+			match w {
+				0x6173796E63u64 | 0x6177616974u64 | 0x627265616Bu64 | 0x636F6E7374u64 |
+					0x6372617465u64 | 0x66616C7365u64 | 0x6D61746368u64 | 0x7375706572u64 |
+					0x7472616974u64 | 0x7768657265u64 | 0x7768696C65u64 => return .Keyword
+				0x536C696365u64 | 0x6973697A65u64 | 0x7573697A65u64 => return .Type
+				_ => {}
 			}
 		}
 		6 => {
-			if SpanEq(bytes, start, end, b"static") || SpanEq(bytes, start, end, b"struct") ||
-					SpanEq(bytes, start, end, b"return") || SpanEq(bytes, start, end, b"unsafe") ||
-					SpanEq(bytes, start, end, b"extern") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"String") || SpanEq(bytes, start, end, b"Option") ||
-					SpanEq(bytes, start, end, b"Result") {
-				return .Type
+			let w = Pack6(bytes, start)
+			match w {
+				0x65787465726Eu64 | 0x72657475726Eu64 | 0x737461746963u64 | 0x737472756374u64 |
+					0x756E73616665u64 => return .Keyword
+				0x4F7074696F6Eu64 | 0x526573756C74u64 | 0x537472696E67u64 => return .Type
+				_ => {}
 			}
 		}
 		7 => {
-			if SpanEq(bytes, start, end, b"HashMap") {
-				return .Type
+			let w = Pack7(bytes, start)
+			match w {
+				0x486173684D6170u64 => return .Type
+				_ => {}
 			}
 		}
 		8 => {
-			if SpanEq(bytes, start, end, b"continue") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"BTreeMap") {
-				return .Type
+			let w = Pack8(bytes, start)
+			match w {
+				0x636F6E74696E7565u64 => return .Keyword
+				0x42547265654D6170u64 => return .Type
+				_ => {}
 			}
 		}
 		_ => {}
@@ -202,67 +321,59 @@ fun ClassifyRust(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 fun ClassifyGo(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 	match end - start {
 		2 => {
-			if SpanEq(bytes, start, end, b"if") || SpanEq(bytes, start, end, b"go") {
-				return .Keyword
+			let w = Pack2(bytes, start)
+			match w {
+				0x676Fu64 | 0x6966u64 => return .Keyword
+				_ => {}
 			}
 		}
 		3 => {
-			if SpanEq(bytes, start, end, b"var") || SpanEq(bytes, start, end, b"map") ||
-					SpanEq(bytes, start, end, b"for") || SpanEq(bytes, start, end, b"nil") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"int") || SpanEq(bytes, start, end, b"any") {
-				return .Type
+			let w = Pack3(bytes, start)
+			match w {
+				0x666F72u64 | 0x6D6170u64 | 0x6E696Cu64 | 0x766172u64 => return .Keyword
+				0x616E79u64 | 0x696E74u64 => return .Type
+				_ => {}
 			}
 		}
 		4 => {
-			if SpanEq(bytes, start, end, b"func") || SpanEq(bytes, start, end, b"type") ||
-					SpanEq(bytes, start, end, b"chan") || SpanEq(bytes, start, end, b"else") ||
-					SpanEq(bytes, start, end, b"case") || SpanEq(bytes, start, end, b"goto") ||
-					SpanEq(bytes, start, end, b"true") || SpanEq(bytes, start, end, b"iota") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"int8") || SpanEq(bytes, start, end, b"uint") ||
-					SpanEq(bytes, start, end, b"bool") || SpanEq(bytes, start, end, b"byte") ||
-					SpanEq(bytes, start, end, b"rune") {
-				return .Type
+			let w = Pack4(bytes, start)
+			match w {
+				0x63617365u64 | 0x6368616Eu64 | 0x656C7365u64 | 0x66756E63u64 | 0x676F746Fu64 |
+					0x696F7461u64 | 0x74727565u64 | 0x74797065u64 => return .Keyword
+				0x626F6F6Cu64 | 0x62797465u64 | 0x696E7438u64 | 0x72756E65u64 | 0x75696E74u64 => return .Type
+				_ => {}
 			}
 		}
 		5 => {
-			if SpanEq(bytes, start, end, b"const") || SpanEq(bytes, start, end, b"range") ||
-					SpanEq(bytes, start, end, b"break") || SpanEq(bytes, start, end, b"defer") ||
-					SpanEq(bytes, start, end, b"false") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"int16") || SpanEq(bytes, start, end, b"int32") ||
-					SpanEq(bytes, start, end, b"int64") || SpanEq(bytes, start, end, b"uint8") ||
-					SpanEq(bytes, start, end, b"error") {
-				return .Type
+			let w = Pack5(bytes, start)
+			match w {
+				0x627265616Bu64 | 0x636F6E7374u64 | 0x6465666572u64 | 0x66616C7365u64 | 0x72616E6765u64 => return .Keyword
+				0x6572726F72u64 | 0x696E743136u64 | 0x696E743332u64 | 0x696E743634u64 | 0x75696E7438u64 => return .Type
+				_ => {}
 			}
 		}
 		6 => {
-			if SpanEq(bytes, start, end, b"import") || SpanEq(bytes, start, end, b"struct") ||
-					SpanEq(bytes, start, end, b"switch") || SpanEq(bytes, start, end, b"return") ||
-					SpanEq(bytes, start, end, b"select") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"uint16") || SpanEq(bytes, start, end, b"uint32") ||
-					SpanEq(bytes, start, end, b"uint64") || SpanEq(bytes, start, end, b"string") {
-				return .Type
+			let w = Pack6(bytes, start)
+			match w {
+				0x696D706F7274u64 | 0x72657475726Eu64 | 0x73656C656374u64 | 0x737472756374u64 |
+					0x737769746368u64 => return .Keyword
+				0x737472696E67u64 | 0x75696E743136u64 | 0x75696E743332u64 | 0x75696E743634u64 => return .Type
+				_ => {}
 			}
 		}
 		7 => {
-			if SpanEq(bytes, start, end, b"package") || SpanEq(bytes, start, end, b"default") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"uintptr") ||
-					SpanEq(bytes, start, end, b"float32") || SpanEq(bytes, start, end, b"float64") {
-				return .Type
+			let w = Pack7(bytes, start)
+			match w {
+				0x64656661756C74u64 | 0x7061636B616765u64 => return .Keyword
+				0x666C6F61743332u64 | 0x666C6F61743634u64 | 0x75696E74707472u64 => return .Type
+				_ => {}
 			}
 		}
 		8 => {
-			if SpanEq(bytes, start, end, b"continue") {
-				return .Keyword
+			let w = Pack8(bytes, start)
+			match w {
+				0x636F6E74696E7565u64 => return .Keyword
+				_ => {}
 			}
 		}
 		9 => {
@@ -292,84 +403,65 @@ fun ClassifyGo(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 fun ClassifyTs(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 	match end - start {
 		2 => {
-			if SpanEq(bytes, start, end, b"as") || SpanEq(bytes, start, end, b"if") ||
-					SpanEq(bytes, start, end, b"do") || SpanEq(bytes, start, end, b"of") ||
-					SpanEq(bytes, start, end, b"in") {
-				return .Keyword
+			let w = Pack2(bytes, start)
+			match w {
+				0x6173u64 | 0x646Fu64 | 0x6966u64 | 0x696Eu64 | 0x6F66u64 => return .Keyword
+				_ => {}
 			}
 		}
 		3 => {
-			if SpanEq(bytes, start, end, b"let") || SpanEq(bytes, start, end, b"var") ||
-					SpanEq(bytes, start, end, b"for") || SpanEq(bytes, start, end, b"try") ||
-					SpanEq(bytes, start, end, b"new") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"any") || SpanEq(bytes, start, end, b"Map") ||
-					SpanEq(bytes, start, end, b"Set") {
-				return .Type
+			let w = Pack3(bytes, start)
+			match w {
+				0x666F72u64 | 0x6C6574u64 | 0x6E6577u64 | 0x747279u64 | 0x766172u64 => return .Keyword
+				0x4D6170u64 | 0x536574u64 | 0x616E79u64 => return .Type
+				_ => {}
 			}
 		}
 		4 => {
-			if SpanEq(bytes, start, end, b"type") || SpanEq(bytes, start, end, b"enum") ||
-					SpanEq(bytes, start, end, b"from") || SpanEq(bytes, start, end, b"else") ||
-					SpanEq(bytes, start, end, b"case") || SpanEq(bytes, start, end, b"this") ||
-					SpanEq(bytes, start, end, b"true") || SpanEq(bytes, start, end, b"null") ||
-					SpanEq(bytes, start, end, b"void") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"Date") {
-				return .Type
+			let w = Pack4(bytes, start)
+			match w {
+				0x63617365u64 | 0x656C7365u64 | 0x656E756Du64 | 0x66726F6Du64 | 0x6E756C6Cu64 |
+					0x74686973u64 | 0x74727565u64 | 0x74797065u64 | 0x766F6964u64 => return .Keyword
+				0x44617465u64 => return .Type
+				_ => {}
 			}
 		}
 		5 => {
-			if SpanEq(bytes, start, end, b"const") || SpanEq(bytes, start, end, b"class") ||
-					SpanEq(bytes, start, end, b"while") || SpanEq(bytes, start, end, b"break") ||
-					SpanEq(bytes, start, end, b"catch") || SpanEq(bytes, start, end, b"throw") ||
-					SpanEq(bytes, start, end, b"super") || SpanEq(bytes, start, end, b"async") ||
-					SpanEq(bytes, start, end, b"await") || SpanEq(bytes, start, end, b"yield") ||
-					SpanEq(bytes, start, end, b"keyof") || SpanEq(bytes, start, end, b"false") ||
-					SpanEq(bytes, start, end, b"never") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"Array") || SpanEq(bytes, start, end, b"Error") {
-				return .Type
+			let w = Pack5(bytes, start)
+			match w {
+				0x6173796E63u64 | 0x6177616974u64 | 0x627265616Bu64 | 0x6361746368u64 |
+					0x636C617373u64 | 0x636F6E7374u64 | 0x66616C7365u64 | 0x6B65796F66u64 |
+					0x6E65766572u64 | 0x7375706572u64 | 0x7468726F77u64 | 0x7768696C65u64 |
+					0x7969656C64u64 => return .Keyword
+				0x4172726179u64 | 0x4572726F72u64 => return .Type
+				_ => {}
 			}
 		}
 		6 => {
-			if SpanEq(bytes, start, end, b"import") || SpanEq(bytes, start, end, b"export") ||
-					SpanEq(bytes, start, end, b"switch") || SpanEq(bytes, start, end, b"return") ||
-					SpanEq(bytes, start, end, b"typeof") || SpanEq(bytes, start, end, b"public") ||
-					SpanEq(bytes, start, end, b"static") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"string") || SpanEq(bytes, start, end, b"number") ||
-					SpanEq(bytes, start, end, b"bigint") || SpanEq(bytes, start, end, b"symbol") ||
-					SpanEq(bytes, start, end, b"object") || SpanEq(bytes, start, end, b"Record") ||
-					SpanEq(bytes, start, end, b"RegExp") {
-				return .Type
+			let w = Pack6(bytes, start)
+			match w {
+				0x6578706F7274u64 | 0x696D706F7274u64 | 0x7075626C6963u64 | 0x72657475726Eu64 |
+					0x737461746963u64 | 0x737769746368u64 | 0x747970656F66u64 => return .Keyword
+				0x5265636F7264u64 | 0x526567457870u64 | 0x626967696E74u64 | 0x6E756D626572u64 |
+					0x6F626A656374u64 | 0x737472696E67u64 | 0x73796D626F6Cu64 => return .Type
+				_ => {}
 			}
 		}
 		7 => {
-			if SpanEq(bytes, start, end, b"default") ||
-					SpanEq(bytes, start, end, b"finally") ||
-					SpanEq(bytes, start, end, b"extends") ||
-					SpanEq(bytes, start, end, b"private") || SpanEq(bytes, start, end, b"declare") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"boolean") ||
-					SpanEq(bytes, start, end, b"unknown") ||
-					SpanEq(bytes, start, end, b"Promise") || SpanEq(bytes, start, end, b"Partial") {
-				return .Type
+			let w = Pack7(bytes, start)
+			match w {
+				0x6465636C617265u64 | 0x64656661756C74u64 | 0x657874656E6473u64 |
+					0x66696E616C6C79u64 | 0x70726976617465u64 => return .Keyword
+				0x5061727469616Cu64 | 0x50726F6D697365u64 | 0x626F6F6C65616Eu64 | 0x756E6B6E6F776Eu64 => return .Type
+				_ => {}
 			}
 		}
 		8 => {
-			if SpanEq(bytes, start, end, b"function") ||
-					SpanEq(bytes, start, end, b"continue") ||
-					SpanEq(bytes, start, end, b"readonly") || SpanEq(bytes, start, end, b"abstract") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"Readonly") || SpanEq(bytes, start, end, b"Required") {
-				return .Type
+			let w = Pack8(bytes, start)
+			match w {
+				0x6162737472616374u64 | 0x636F6E74696E7565u64 | 0x66756E6374696F6Eu64 | 0x726561646F6E6C79u64 => return .Keyword
+				0x526561646F6E6C79u64 | 0x5265717569726564u64 => return .Type
+				_ => {}
 			}
 		}
 		9 => {
@@ -395,75 +487,63 @@ fun ClassifyTs(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 fun ClassifyPython(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 	match end - start {
 		2 => {
-			if SpanEq(bytes, start, end, b"as") || SpanEq(bytes, start, end, b"if") ||
-					SpanEq(bytes, start, end, b"in") || SpanEq(bytes, start, end, b"is") ||
-					SpanEq(bytes, start, end, b"or") {
-				return .Keyword
+			let w = Pack2(bytes, start)
+			match w {
+				0x6173u64 | 0x6966u64 | 0x696Eu64 | 0x6973u64 | 0x6F72u64 => return .Keyword
+				_ => {}
 			}
 		}
 		3 => {
-			if SpanEq(bytes, start, end, b"def") || SpanEq(bytes, start, end, b"for") ||
-					SpanEq(bytes, start, end, b"not") || SpanEq(bytes, start, end, b"and") ||
-					SpanEq(bytes, start, end, b"try") || SpanEq(bytes, start, end, b"del") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"int") || SpanEq(bytes, start, end, b"str") ||
-					SpanEq(bytes, start, end, b"set") || SpanEq(bytes, start, end, b"Any") ||
-					SpanEq(bytes, start, end, b"Set") {
-				return .Type
+			let w = Pack3(bytes, start)
+			match w {
+				0x616E64u64 | 0x646566u64 | 0x64656Cu64 | 0x666F72u64 | 0x6E6F74u64 | 0x747279u64 => return .Keyword
+				0x416E79u64 | 0x536574u64 | 0x696E74u64 | 0x736574u64 | 0x737472u64 => return .Type
+				_ => {}
 			}
 		}
 		4 => {
-			if SpanEq(bytes, start, end, b"from") || SpanEq(bytes, start, end, b"elif") ||
-					SpanEq(bytes, start, end, b"else") || SpanEq(bytes, start, end, b"pass") ||
-					SpanEq(bytes, start, end, b"with") || SpanEq(bytes, start, end, b"case") ||
-					SpanEq(bytes, start, end, b"True") || SpanEq(bytes, start, end, b"None") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"bool") || SpanEq(bytes, start, end, b"list") ||
-					SpanEq(bytes, start, end, b"dict") || SpanEq(bytes, start, end, b"type") ||
-					SpanEq(bytes, start, end, b"List") || SpanEq(bytes, start, end, b"Dict") {
-				return .Type
+			let w = Pack4(bytes, start)
+			match w {
+				0x4E6F6E65u64 | 0x54727565u64 | 0x63617365u64 | 0x656C6966u64 | 0x656C7365u64 |
+					0x66726F6Du64 | 0x70617373u64 | 0x77697468u64 => return .Keyword
+				0x44696374u64 | 0x4C697374u64 | 0x626F6F6Cu64 | 0x64696374u64 | 0x6C697374u64 | 0x74797065u64 => return .Type
+				_ => {}
 			}
 		}
 		5 => {
-			if SpanEq(bytes, start, end, b"class") || SpanEq(bytes, start, end, b"while") ||
-					SpanEq(bytes, start, end, b"break") || SpanEq(bytes, start, end, b"yield") ||
-					SpanEq(bytes, start, end, b"raise") || SpanEq(bytes, start, end, b"async") ||
-					SpanEq(bytes, start, end, b"await") || SpanEq(bytes, start, end, b"match") ||
-					SpanEq(bytes, start, end, b"False") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"float") || SpanEq(bytes, start, end, b"bytes") ||
-					SpanEq(bytes, start, end, b"tuple") || SpanEq(bytes, start, end, b"range") ||
-					SpanEq(bytes, start, end, b"Tuple") || SpanEq(bytes, start, end, b"Union") {
-				return .Type
+			let w = Pack5(bytes, start)
+			match w {
+				0x46616C7365u64 | 0x6173796E63u64 | 0x6177616974u64 | 0x627265616Bu64 |
+					0x636C617373u64 | 0x6D61746368u64 | 0x7261697365u64 | 0x7768696C65u64 |
+					0x7969656C64u64 => return .Keyword
+				0x5475706C65u64 | 0x556E696F6Eu64 | 0x6279746573u64 | 0x666C6F6174u64 |
+					0x72616E6765u64 | 0x7475706C65u64 => return .Type
+				_ => {}
 			}
 		}
 		6 => {
-			if SpanEq(bytes, start, end, b"import") || SpanEq(bytes, start, end, b"return") ||
-					SpanEq(bytes, start, end, b"lambda") || SpanEq(bytes, start, end, b"except") ||
-					SpanEq(bytes, start, end, b"assert") || SpanEq(bytes, start, end, b"global") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"object") {
-				return .Type
+			let w = Pack6(bytes, start)
+			match w {
+				0x617373657274u64 | 0x657863657074u64 | 0x676C6F62616Cu64 | 0x696D706F7274u64 |
+					0x6C616D626461u64 | 0x72657475726Eu64 => return .Keyword
+				0x6F626A656374u64 => return .Type
+				_ => {}
 			}
 		}
 		7 => {
-			if SpanEq(bytes, start, end, b"finally") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"complex") {
-				return .Type
+			let w = Pack7(bytes, start)
+			match w {
+				0x66696E616C6C79u64 => return .Keyword
+				0x636F6D706C6578u64 => return .Type
+				_ => {}
 			}
 		}
 		8 => {
-			if SpanEq(bytes, start, end, b"continue") || SpanEq(bytes, start, end, b"nonlocal") {
-				return .Keyword
-			}
-			if SpanEq(bytes, start, end, b"Optional") || SpanEq(bytes, start, end, b"Callable") {
-				return .Type
+			let w = Pack8(bytes, start)
+			match w {
+				0x636F6E74696E7565u64 | 0x6E6F6E6C6F63616Cu64 => return .Keyword
+				0x43616C6C61626C65u64 | 0x4F7074696F6E616Cu64 => return .Type
+				_ => {}
 			}
 		}
 		9 => {
@@ -480,128 +560,69 @@ fun ClassifyPython(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 fun ClassifySql(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 	match end - start {
 		2 => {
-			if SpanEqLower(bytes, start, end, b"on") ||
-					SpanEqLower(bytes, start, end, b"as") ||
-					SpanEqLower(bytes, start, end, b"or") ||
-					SpanEqLower(bytes, start, end, b"is") ||
-					SpanEqLower(bytes, start, end, b"in") || SpanEqLower(bytes, start, end, b"by") {
-				return .Keyword
+			let w = PackLower2(bytes, start)
+			match w {
+				0x6173u64 | 0x6279u64 | 0x696Eu64 | 0x6973u64 | 0x6F6Eu64 | 0x6F72u64 => return .Keyword
+				_ => {}
 			}
 		}
 		3 => {
-			if SpanEqLower(bytes, start, end, b"set") ||
-					SpanEqLower(bytes, start, end, b"and") ||
-					SpanEqLower(bytes, start, end, b"not") ||
-					SpanEqLower(bytes, start, end, b"all") ||
-					SpanEqLower(bytes, start, end, b"end") ||
-					SpanEqLower(bytes, start, end, b"key") || SpanEqLower(bytes, start, end, b"asc") {
-				return .Keyword
-			}
-			if SpanEqLower(bytes, start, end, b"int") {
-				return .Type
+			let w = PackLower3(bytes, start)
+			match w {
+				0x616C6Cu64 | 0x616E64u64 | 0x617363u64 | 0x656E64u64 | 0x6B6579u64 |
+					0x6E6F74u64 | 0x736574u64 => return .Keyword
+				0x696E74u64 => return .Type
+				_ => {}
 			}
 		}
 		4 => {
-			if SpanEqLower(bytes, start, end, b"from") ||
-					SpanEqLower(bytes, start, end, b"into") ||
-					SpanEqLower(bytes, start, end, b"drop") ||
-					SpanEqLower(bytes, start, end, b"view") ||
-					SpanEqLower(bytes, start, end, b"join") ||
-					SpanEqLower(bytes, start, end, b"left") ||
-					SpanEqLower(bytes, start, end, b"full") ||
-					SpanEqLower(bytes, start, end, b"null") ||
-					SpanEqLower(bytes, start, end, b"like") ||
-					SpanEqLower(bytes, start, end, b"case") ||
-					SpanEqLower(bytes, start, end, b"when") ||
-					SpanEqLower(bytes, start, end, b"then") ||
-					SpanEqLower(bytes, start, end, b"else") ||
-					SpanEqLower(bytes, start, end, b"with") ||
-					SpanEqLower(bytes, start, end, b"desc") ||
-					SpanEqLower(bytes, start, end, b"true") {
-				return .Keyword
-			}
-			if SpanEqLower(bytes, start, end, b"real") ||
-					SpanEqLower(bytes, start, end, b"char") ||
-					SpanEqLower(bytes, start, end, b"text") ||
-					SpanEqLower(bytes, start, end, b"blob") ||
-					SpanEqLower(bytes, start, end, b"bool") ||
-					SpanEqLower(bytes, start, end, b"date") ||
-					SpanEqLower(bytes, start, end, b"time") ||
-					SpanEqLower(bytes, start, end, b"uuid") ||
-					SpanEqLower(bytes, start, end, b"json") {
-				return .Type
+			let w = PackLower4(bytes, start)
+			match w {
+				0x63617365u64 | 0x64657363u64 | 0x64726F70u64 | 0x656C7365u64 | 0x66726F6Du64 |
+					0x66756C6Cu64 | 0x696E746Fu64 | 0x6A6F696Eu64 | 0x6C656674u64 | 0x6C696B65u64 |
+					0x6E756C6Cu64 | 0x7468656Eu64 | 0x74727565u64 | 0x76696577u64 | 0x7768656Eu64 |
+					0x77697468u64 => return .Keyword
+				0x626C6F62u64 | 0x626F6F6Cu64 | 0x63686172u64 | 0x64617465u64 | 0x6A736F6Eu64 |
+					0x7265616Cu64 | 0x74657874u64 | 0x74696D65u64 | 0x75756964u64 => return .Type
+				_ => {}
 			}
 		}
 		5 => {
-			if SpanEqLower(bytes, start, end, b"where") ||
-					SpanEqLower(bytes, start, end, b"alter") ||
-					SpanEqLower(bytes, start, end, b"table") ||
-					SpanEqLower(bytes, start, end, b"index") ||
-					SpanEqLower(bytes, start, end, b"inner") ||
-					SpanEqLower(bytes, start, end, b"right") ||
-					SpanEqLower(bytes, start, end, b"outer") ||
-					SpanEqLower(bytes, start, end, b"cross") ||
-					SpanEqLower(bytes, start, end, b"ilike") ||
-					SpanEqLower(bytes, start, end, b"order") ||
-					SpanEqLower(bytes, start, end, b"group") ||
-					SpanEqLower(bytes, start, end, b"limit") ||
-					SpanEqLower(bytes, start, end, b"union") ||
-					SpanEqLower(bytes, start, end, b"check") ||
-					SpanEqLower(bytes, start, end, b"begin") ||
-					SpanEqLower(bytes, start, end, b"false") {
-				return .Keyword
-			}
-			if SpanEqLower(bytes, start, end, b"float") ||
-					SpanEqLower(bytes, start, end, b"bytea") ||
-					SpanEqLower(bytes, start, end, b"jsonb") {
-				return .Type
+			let w = PackLower5(bytes, start)
+			match w {
+				0x616C746572u64 | 0x626567696Eu64 | 0x636865636Bu64 | 0x63726F7373u64 |
+					0x66616C7365u64 | 0x67726F7570u64 | 0x696C696B65u64 | 0x696E646578u64 |
+					0x696E6E6572u64 | 0x6C696D6974u64 | 0x6F72646572u64 | 0x6F75746572u64 |
+					0x7269676874u64 | 0x7461626C65u64 | 0x756E696F6Eu64 | 0x7768657265u64 => return .Keyword
+				0x6279746561u64 | 0x666C6F6174u64 | 0x6A736F6E62u64 => return .Type
+				_ => {}
 			}
 		}
 		6 => {
-			if SpanEqLower(bytes, start, end, b"select") ||
-					SpanEqLower(bytes, start, end, b"insert") ||
-					SpanEqLower(bytes, start, end, b"values") ||
-					SpanEqLower(bytes, start, end, b"update") ||
-					SpanEqLower(bytes, start, end, b"delete") ||
-					SpanEqLower(bytes, start, end, b"create") ||
-					SpanEqLower(bytes, start, end, b"schema") ||
-					SpanEqLower(bytes, start, end, b"exists") ||
-					SpanEqLower(bytes, start, end, b"having") ||
-					SpanEqLower(bytes, start, end, b"offset") ||
-					SpanEqLower(bytes, start, end, b"unique") ||
-					SpanEqLower(bytes, start, end, b"commit") {
-				return .Keyword
-			}
-			if SpanEqLower(bytes, start, end, b"bigint") ||
-					SpanEqLower(bytes, start, end, b"serial") ||
-					SpanEqLower(bytes, start, end, b"double") {
-				return .Type
+			let w = PackLower6(bytes, start)
+			match w {
+				0x636F6D6D6974u64 | 0x637265617465u64 | 0x64656C657465u64 | 0x657869737473u64 |
+					0x686176696E67u64 | 0x696E73657274u64 | 0x6F6666736574u64 | 0x736368656D61u64 |
+					0x73656C656374u64 | 0x756E69717565u64 | 0x757064617465u64 | 0x76616C756573u64 => return .Keyword
+				0x626967696E74u64 | 0x646F75626C65u64 | 0x73657269616Cu64 => return .Type
+				_ => {}
 			}
 		}
 		7 => {
-			if SpanEqLower(bytes, start, end, b"between") ||
-					SpanEqLower(bytes, start, end, b"primary") ||
-					SpanEqLower(bytes, start, end, b"foreign") ||
-					SpanEqLower(bytes, start, end, b"default") {
-				return .Keyword
-			}
-			if SpanEqLower(bytes, start, end, b"integer") ||
-					SpanEqLower(bytes, start, end, b"tinyint") ||
-					SpanEqLower(bytes, start, end, b"decimal") ||
-					SpanEqLower(bytes, start, end, b"numeric") ||
-					SpanEqLower(bytes, start, end, b"varchar") ||
-					SpanEqLower(bytes, start, end, b"boolean") {
-				return .Type
+			let w = PackLower7(bytes, start)
+			match w {
+				0x6265747765656Eu64 | 0x64656661756C74u64 | 0x666F726569676Eu64 | 0x7072696D617279u64 => return .Keyword
+				0x626F6F6C65616Eu64 | 0x646563696D616Cu64 | 0x696E7465676572u64 |
+					0x6E756D65726963u64 | 0x74696E79696E74u64 | 0x76617263686172u64 => return .Type
+				_ => {}
 			}
 		}
 		8 => {
-			if SpanEqLower(bytes, start, end, b"database") ||
-					SpanEqLower(bytes, start, end, b"distinct") ||
-					SpanEqLower(bytes, start, end, b"rollback") {
-				return .Keyword
-			}
-			if SpanEqLower(bytes, start, end, b"smallint") {
-				return .Type
+			let w = PackLower8(bytes, start)
+			match w {
+				0x6461746162617365u64 | 0x64697374696E6374u64 | 0x726F6C6C6261636Bu64 => return .Keyword
+				0x736D616C6C696E74u64 => return .Type
+				_ => {}
 			}
 		}
 		9 => {
@@ -634,53 +655,56 @@ fun ClassifySql(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 fun ClassifyBash(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
 	match end - start {
 		2 => {
-			if SpanEq(bytes, start, end, b"if") || SpanEq(bytes, start, end, b"fi") ||
-					SpanEq(bytes, start, end, b"in") || SpanEq(bytes, start, end, b"do") ||
-					SpanEq(bytes, start, end, b"cd") {
-				return .Keyword
+			let w = Pack2(bytes, start)
+			match w {
+				0x6364u64 | 0x646Fu64 | 0x6669u64 | 0x6966u64 | 0x696Eu64 => return .Keyword
+				_ => {}
 			}
 		}
 		3 => {
-			if SpanEq(bytes, start, end, b"for") || SpanEq(bytes, start, end, b"set") ||
-					SpanEq(bytes, start, end, b"pwd") {
-				return .Keyword
+			let w = Pack3(bytes, start)
+			match w {
+				0x666F72u64 | 0x707764u64 | 0x736574u64 => return .Keyword
+				_ => {}
 			}
 		}
 		4 => {
-			if SpanEq(bytes, start, end, b"then") || SpanEq(bytes, start, end, b"elif") ||
-					SpanEq(bytes, start, end, b"else") || SpanEq(bytes, start, end, b"done") ||
-					SpanEq(bytes, start, end, b"case") || SpanEq(bytes, start, end, b"esac") ||
-					SpanEq(bytes, start, end, b"time") || SpanEq(bytes, start, end, b"exit") ||
-					SpanEq(bytes, start, end, b"trap") || SpanEq(bytes, start, end, b"eval") ||
-					SpanEq(bytes, start, end, b"exec") || SpanEq(bytes, start, end, b"true") ||
-					SpanEq(bytes, start, end, b"echo") || SpanEq(bytes, start, end, b"test") {
-				return .Keyword
+			let w = Pack4(bytes, start)
+			match w {
+				0x63617365u64 | 0x646F6E65u64 | 0x6563686Fu64 | 0x656C6966u64 | 0x656C7365u64 |
+					0x65736163u64 | 0x6576616Cu64 | 0x65786563u64 | 0x65786974u64 | 0x74657374u64 |
+					0x7468656Eu64 | 0x74696D65u64 | 0x74726170u64 | 0x74727565u64 => return .Keyword
+				_ => {}
 			}
 		}
 		5 => {
-			if SpanEq(bytes, start, end, b"while") || SpanEq(bytes, start, end, b"until") ||
-					SpanEq(bytes, start, end, b"local") || SpanEq(bytes, start, end, b"unset") ||
-					SpanEq(bytes, start, end, b"break") || SpanEq(bytes, start, end, b"shift") ||
-					SpanEq(bytes, start, end, b"false") || SpanEq(bytes, start, end, b"shopt") {
-				return .Keyword
+			let w = Pack5(bytes, start)
+			match w {
+				0x627265616Bu64 | 0x66616C7365u64 | 0x6C6F63616Cu64 | 0x7368696674u64 |
+					0x73686F7074u64 | 0x756E736574u64 | 0x756E74696Cu64 | 0x7768696C65u64 => return .Keyword
+				_ => {}
 			}
 		}
 		6 => {
-			if SpanEq(bytes, start, end, b"select") || SpanEq(bytes, start, end, b"export") ||
-					SpanEq(bytes, start, end, b"return") || SpanEq(bytes, start, end, b"source") ||
-					SpanEq(bytes, start, end, b"printf") {
-				return .Keyword
+			let w = Pack6(bytes, start)
+			match w {
+				0x6578706F7274u64 | 0x7072696E7466u64 | 0x72657475726Eu64 | 0x73656C656374u64 |
+					0x736F75726365u64 => return .Keyword
+				_ => {}
 			}
 		}
 		7 => {
-			if SpanEq(bytes, start, end, b"declare") || SpanEq(bytes, start, end, b"typeset") {
-				return .Keyword
+			let w = Pack7(bytes, start)
+			match w {
+				0x6465636C617265u64 | 0x74797065736574u64 => return .Keyword
+				_ => {}
 			}
 		}
 		8 => {
-			if SpanEq(bytes, start, end, b"function") ||
-					SpanEq(bytes, start, end, b"readonly") || SpanEq(bytes, start, end, b"continue") {
-				return .Keyword
+			let w = Pack8(bytes, start)
+			match w {
+				0x636F6E74696E7565u64 | 0x66756E6374696F6Eu64 | 0x726561646F6E6C79u64 => return .Keyword
+				_ => {}
 			}
 		}
 		_ => {}
@@ -697,23 +721,42 @@ fun ClassifyWord(lang: Lang, bytes: Slice[U8], start: I64, end: I64) -> TokenKin
 		.Ts => ClassifyTs(bytes, start, end)
 		.Python => ClassifyPython(bytes, start, end)
 		.Json => {
-			if SpanEq(bytes, start, end, b"true") || SpanEq(bytes, start, end, b"false") ||
-					SpanEq(bytes, start, end, b"null") {
+			let n = end - start
+			if n == 4 {
+				let w = Pack4(bytes, start)
+				if w == 0x74727565u64 || w == 0x6E756C6Cu64 {
+					return .Keyword
+				}
+			} else if n == 5 && Pack5(bytes, start) == 0x66616C7365u64 {
 				return .Keyword
 			}
 			.Ident
 		}
 		.Toml => {
-			if SpanEq(bytes, start, end, b"true") || SpanEq(bytes, start, end, b"false") {
+			let n = end - start
+			if n == 4 && Pack4(bytes, start) == 0x74727565u64 {
+				return .Keyword
+			}
+			if n == 5 && Pack5(bytes, start) == 0x66616C7365u64 {
 				return .Keyword
 			}
 			.Ident
 		}
 		.Yaml => {
-			if SpanEqLower(bytes, start, end, b"true") ||
-					SpanEqLower(bytes, start, end, b"false") ||
-					SpanEqLower(bytes, start, end, b"null") ||
-					SpanEqLower(bytes, start, end, b"yes") || SpanEqLower(bytes, start, end, b"no") {
+			let n = end - start
+			if n == 2 && PackLower2(bytes, start) == 0x6E6Fu64 {
+				return .Keyword
+			}
+			if n == 3 && PackLower3(bytes, start) == 0x796573u64 {
+				return .Keyword
+			}
+			if n == 4 {
+				let w = PackLower4(bytes, start)
+				if w == 0x74727565u64 || w == 0x6E756C6Cu64 {
+					return .Keyword
+				}
+			}
+			if n == 5 && PackLower5(bytes, start) == 0x66616C7365u64 {
 				return .Keyword
 			}
 			.Ident

@@ -52,8 +52,15 @@ pub enum HighlightErrorKind { InvalidConfig; LimitExceeded }
 pub struct HighlightError { pub kind: HighlightErrorKind; pub message: String }
 
 pub fun Tokenize(lang: String, src: String) -> List[Token] ! HighlightError
+pub fun TokenizeWithLimits(lang: String, src: String, limits: HighlightLimits) -> List[Token] ! HighlightError
+pub fun TokenizeInto(lang: String, src: String, dst: List[Token]) -> I64 ! HighlightError
+pub fun TokenizeIntoWithLimits(lang: String, src: String, limits: HighlightLimits, dst: List[Token]) -> I64 ! HighlightError
 pub fun HighlightHtml(lang: String, src: String, opts: HighlightOptions) -> String ! HighlightError
+pub fun HighlightHtmlInto(lang: String, src: String, opts: HighlightOptions, dst: List[U8]) -> I64 ! HighlightError
 pub fun HighlightAnsi(lang: String, src: String, noColor: Bool) -> String ! HighlightError
+pub fun HighlightAnsiWithLimits(lang: String, src: String, noColor: Bool, limits: HighlightLimits) -> String ! HighlightError
+pub fun HighlightAnsiInto(lang: String, src: String, noColor: Bool, dst: List[U8]) -> I64 ! HighlightError
+pub fun HighlightAnsiWithLimitsInto(lang: String, src: String, noColor: Bool, limits: HighlightLimits, dst: List[U8]) -> I64 ! HighlightError
 pub fun ThemeCss(theme: HighlightTheme) -> String
 ```
 
@@ -88,22 +95,37 @@ pub fun ThemeCss(theme: HighlightTheme) -> String
 
 未知或空语言标签自动回退为 `Plain`，确保 `markdown` / `ssg` 等调用方仍能得到经过 HTML 转义的安全输出。
 
-## 性能基线
+## 性能与基准测试
 
-在 `Lin 0.20.2`（`aarch64-macos`）下执行 `lin bench . --samples 5 --time 200ms`（`warmup=50ms`）实测：
+`0.2.2` 在保持 **100% 纯 Lin 且零 `unsafe`** 的前提下全面优化了分词与渲染热路径：
+- **O(1) 打包 `U64` 关键字/类型分类器**：将 2–8 字节标识符直接打包为单个 `U64` 进行单次 `match` 匹配（SQL/YAML 配合 256 字节 `ASCII_LOWER_LUT` 实现零分支大小写折叠）。
+- **256 字节 `ASCII_CLASS` + 外层快路径**：消除 `>= 128` 分支，按首字节优先分发空白/标识符/标点；HTML 转义使用安全 `core.simd.U8x16.LoadSlice` 与 256 字节 `HTML_ESC_LUT`，配合 4 KiB 栈上 `StageBuf` 批量聚合输出。
+- **零分配 `*Into` API**：新增 `TokenizeInto`、`HighlightHtmlInto`、`HighlightAnsiInto` 等接口，复用调用方缓冲实现 `0 B / 0 allocs/op`。
 
-| 基准用例 | Median | Mean | 吞吐 | B/op | allocs/op |
+在 Apple M6（`Lin 0.22.0-rc.1 --opt speed`，`lin bench --opt speed --samples 5 --time 200ms`）下实测：
+
+| 基准用例 | `highlight 0.2.1` | `highlight 0.2.2` | 加速比 | B/op | allocs/op |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| `BenchTokenizeLin2KB` | 532.9 us | 538.1 us | 3.8 MB/s | 87.5 KB | 4 |
-| `BenchHighlightHtmlLin` | 998.1 us | 1.1 ms | 2.0 MB/s | 38.8 KB | 4 |
-| `BenchHighlightAnsiJson` | 1.2 ms | 1.3 ms | 1.6 MB/s | 43.2 KB | 5 |
-| `BenchHighlightPython2KB` | 1.2 ms | 1.3 ms | 1.6 MB/s | 39.6 KB | 4 |
+| `BenchTokenizeLin2KB` | 88.7 us (22.8 MB/s) | **42.1 us (48.0 MB/s)** | **2.11x** | 50.2 KB | 3 |
+| `BenchTokenizeIntoLin2KB` | — | **39.6 us (51.1 MB/s)** | **2.24x** | **0 B** | **0** |
+| `BenchHighlightHtmlLin` | 133.8 us (15.0 MB/s) | **44.9 us (44.6 MB/s)** | **2.98x** | 38.8 KB | 4 |
+| `BenchHighlightHtmlIntoLin2KB` | — | **41.0 us (48.8 MB/s)** | **3.26x** | **0 B** | **0** |
+| `BenchHighlightAnsiJson` | 94.0 us (20.9 MB/s) | **47.2 us (41.6 MB/s)** | **1.99x** | 43.2 KB | 5 |
+| `BenchHighlightPython2KB`（带行号） | 138.7 us (14.4 MB/s) | **50.8 us (39.2 MB/s)** | **2.73x** | 39.6 KB | 4 |
+
+256 KiB 跨语言对比（Apple M6，与 `0.2.1` 0 字节差异）：
+
+| 256 KiB 负载 | `highlight 0.2.1` | `highlight 0.2.2`（`*Into`） | 加速比 | 竞品参考 |
+| :--- | ---: | ---: | ---: | :--- |
+| Python HTML（带行号） | 16.19 ms (15.4 MB/s) | **5.40 ms (46.3 MB/s)** | **3.00x** | Python Pygments: 203.2 ms (1.23 MB/s) — **快 37.6x** |
+| Lin 分词（`TokenizeInto`） | 8.82 ms (28.4 MB/s) | **3.98 ms (62.9 MB/s)** | **2.22x** | Go `1.27.5` `go/scanner`: 1.18 ms (212.8 MB/s) |
+| Lin HTML（`HighlightHtmlInto`） | 19.08 ms (13.1 MB/s) | **6.21 ms (40.3 MB/s)** | **3.07x** | Go `1.27.5` `go/scanner`+HTML: 1.56 ms (160.8 MB/s) |
+| Lin ANSI（`HighlightAnsiInto`） | 14.58 ms (17.2 MB/s) | **5.16 ms (48.5 MB/s)** | **2.82x** | — |
 
 ## 已知限制
 
 - 仅提供单遍词法高亮，不含 TextMate 语法或 Tree-sitter 语义高亮。
 - TypeScript 模板字符串 `` `${...}` `` 与 Bash 双引号字符串 `"..."` 内部的插值目前作为所在字符串整体着色，不做递归二次分词。
-- `Tokenize` 与 `HighlightAnsi` 使用默认的 `HighlightLimits{ maxBytes: 1048576 }` 上限；自定义上限当前通过 `HighlightHtml` 的 `HighlightOptions.limits` 传入。
 
 ## 本地验证
 

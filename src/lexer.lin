@@ -1,8 +1,9 @@
 //! Single-pass linear `O(N)` `@NoGC` lexical scanner for all 10 languages.
 //! Zero backtracking: every call to `ScanNextToken` strictly advances `pos`.
 
-// 128-entry ASCII classification table stored in `.rodata` (C3 safe: `Slice`, not `Array`).
+// 256-entry byte classification table stored in `.rodata` (C3 safe: `Slice`, not `Array`).
 // Bit flags: 1 = space, 2 = digit, 4 = ident_start, 8 = ident_cont, 16 = hex_digit, 32 = punct, 64 = op.
+// Bytes 128..255 carry `CHAR_IDENT_START | CHAR_IDENT_CONT` (12) so UTF-8 identifiers need zero extra branch.
 const CHAR_SPACE: U8 = 1
 const CHAR_DIGIT: U8 = 2
 const CHAR_IDENT_START: U8 = 4
@@ -16,40 +17,49 @@ const ASCII_CLASS: Slice[U8] = [
 	1, 64, 0, 64, 0, 64, 64, 0, 32, 32, 64, 64, 32, 64, 32, 64, 26, 26, 26, 26, 26, 26, 26, 26, 26,
 	26, 32, 32, 64, 64, 64, 64, 64, 28, 28, 28, 28, 28, 28, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
 	12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 32, 64, 32, 64, 12, 0, 28, 28, 28, 28, 28, 28, 12, 12,
-	12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 32, 64, 32, 64, 0,
+	12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 32, 64, 32, 64, 0, 12,
+	12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+	12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+	12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+	12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+	12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+	12, 12, 12, 12, 12, 12, 12,
 ]
 
+@Inline
 @NoGC
 fun ClassOf(b: U8) -> U8 {
-	if b >= 128 {
-		return 0
-	}
 	ASCII_CLASS[b as I64]
 }
 
+@Inline
 @NoGC
 fun IsSpace(b: U8) -> Bool {
-	(ClassOf(b) & CHAR_SPACE) != 0
+	(ASCII_CLASS[b as I64] & CHAR_SPACE) != 0
 }
 
+@Inline
 @NoGC
 fun IsDigit(b: U8) -> Bool {
-	(ClassOf(b) & CHAR_DIGIT) != 0
+	(ASCII_CLASS[b as I64] & CHAR_DIGIT) != 0
 }
 
+@Inline
 @NoGC
 fun IsHex(b: U8) -> Bool {
-	(ClassOf(b) & CHAR_HEX) != 0
+	(ASCII_CLASS[b as I64] & CHAR_HEX) != 0
 }
 
+@Inline
 @NoGC
 fun IsIdentStart(b: U8) -> Bool {
-	(ClassOf(b) & CHAR_IDENT_START) != 0 || b >= 128
+	(ASCII_CLASS[b as I64] & CHAR_IDENT_START) != 0
 }
 
+@Inline
 @NoGC
 fun IsIdentCont(b: U8, lang: Lang) -> Bool {
-	if (ClassOf(b) & CHAR_IDENT_CONT) != 0 || b >= 128 {
+	if (ASCII_CLASS[b as I64] & CHAR_IDENT_CONT) != 0 {
 		return true
 	}
 	if b == 45 {
@@ -71,7 +81,11 @@ fun IsIdentCont(b: U8, lang: Lang) -> Bool {
 fun ScanLineComment(bytes: Slice[U8], pos: I64) -> I64 {
 	let n = bytes.Len()
 	var i = pos
-	for i < n && bytes[i] != 10 && bytes[i] != 13 {
+	for i < n {
+		let b = bytes[i]
+		if b == 10 || b == 13 {
+			return i
+		}
 		i += 1
 	}
 	i
@@ -83,11 +97,12 @@ fun ScanBlockComment(bytes: Slice[U8], pos: I64, nested: Bool) -> I64 {
 	var i = pos + 2
 	var depth = 1
 	for i < n && depth > 0 {
-		if nested && i + 1 < n && bytes[i] == 47 && bytes[i + 1] == 42 {
-			depth += 1
-			i += 2
-		} else if i + 1 < n && bytes[i] == 42 && bytes[i + 1] == 47 {
+		let b = bytes[i]
+		if b == 42 && i + 1 < n && bytes[i + 1] == 47 {
 			depth -= 1
+			i += 2
+		} else if nested && b == 47 && i + 1 < n && bytes[i + 1] == 42 {
+			depth += 1
 			i += 2
 		} else {
 			i += 1
@@ -100,15 +115,27 @@ fun ScanBlockComment(bytes: Slice[U8], pos: I64, nested: Bool) -> I64 {
 fun ScanQuoted(bytes: Slice[U8], pos: I64, quote: U8, allowBackslash: Bool, doubledEscape: Bool) -> I64 {
 	let n = bytes.Len()
 	var i = pos + 1
-	for i < n {
-		let c = bytes[i]
-		if allowBackslash && c == 92 {
-			if i + 1 < n {
-				i += 2
+	if allowBackslash && !doubledEscape {
+		for i < n {
+			let c = bytes[i]
+			if c == quote {
+				return i + 1
+			}
+			if c == 92 {
+				if i + 1 < n {
+					i += 2
+				} else {
+					return n
+				}
 			} else {
 				i += 1
 			}
-		} else if c == quote {
+		}
+		return n
+	}
+	for i < n {
+		let c = bytes[i]
+		if c == quote {
 			if doubledEscape && i + 1 < n && bytes[i + 1] == quote {
 				i += 2
 			} else {
@@ -269,6 +296,7 @@ fun ScanOperator(bytes: Slice[U8], pos: I64) -> I64 {
 	i
 }
 
+@Inline
 @NoGC
 fun IsBashCommentStart(bytes: Slice[U8], pos: I64) -> Bool {
 	if pos == 0 {
@@ -278,6 +306,7 @@ fun IsBashCommentStart(bytes: Slice[U8], pos: I64) -> Bool {
 	IsSpace(prev) || prev == 59 || prev == 124 || prev == 38 || prev == 40
 }
 
+@Inline
 @NoGC
 fun IsYamlCommentStart(bytes: Slice[U8], pos: I64) -> Bool {
 	if pos == 0 {
@@ -286,6 +315,7 @@ fun IsYamlCommentStart(bytes: Slice[U8], pos: I64) -> Bool {
 	IsSpace(bytes[pos - 1])
 }
 
+@Inline
 @NoGC
 fun IsLineLang(lang: Lang) -> Bool {
 	match lang {
@@ -298,6 +328,33 @@ fun IsLineLang(lang: Lang) -> Bool {
 }
 
 @NoGC
+fun ScanIdentEndSlow(lang: Lang, bytes: Slice[U8], pos: I64) -> I64 {
+	let n = bytes.Len()
+	var i = pos + 1
+	match lang {
+		.Yaml => {
+			for i < n {
+				let b = bytes[i]
+				if (ASCII_CLASS[b as I64] & CHAR_IDENT_CONT) == 0 && b != 45 {
+					break
+				}
+				i += 1
+			}
+		}
+		_ => {
+			for i < n {
+				let b = bytes[i]
+				if (ASCII_CLASS[b as I64] & CHAR_IDENT_CONT) == 0 && b != 36 {
+					break
+				}
+				i += 1
+			}
+		}
+	}
+	i
+}
+
+@NoGC
 fun ScanNextToken(lang: Lang, bytes: Slice[U8], pos: I64) -> Token {
 	let n = bytes.Len()
 	match lang {
@@ -305,98 +362,78 @@ fun ScanNextToken(lang: Lang, bytes: Slice[U8], pos: I64) -> Token {
 		_ => {}
 	}
 	let c = bytes[pos]
+	let cls = ASCII_CLASS[c as I64]
 
-	// 1. Coalesced ASCII whitespace run.
-	if IsSpace(c) {
+	// 1. Coalesced ASCII whitespace run (most frequent token class).
+	if (cls & CHAR_SPACE) != 0 {
 		var i = pos + 1
-		for i < n && IsSpace(bytes[i]) {
+		for i < n && (ASCII_CLASS[bytes[i] as I64] & CHAR_SPACE) != 0 {
 			i += 1
 		}
 		return Token{ kind: .Plain; start: pos; end: i }
 	}
 
-	// 2. Comments.
-	if IsLineLang(lang) && c == 47 && pos + 1 < n {
-		let next = bytes[pos + 1]
-		if next == 47 {
-			return Token{ kind: .Comment; start: pos; end: ScanLineComment(bytes, pos + 2) }
-		}
-		if next == 42 {
-			let nested = match lang {
-				.Lin => true
-				.Rust => true
-				_ => false
-			}
-			return Token{
-				kind: .Comment
-				start: pos
-				end: ScanBlockComment(bytes, pos, nested)
-			}
-		}
-	}
-	match lang {
-		.Python => {
-			if c == 35 {
-				return Token{ kind: .Comment; start: pos; end: ScanLineComment(bytes, pos + 1) }
-			}
-		}
-		.Toml => {
-			if c == 35 {
-				return Token{ kind: .Comment; start: pos; end: ScanLineComment(bytes, pos + 1) }
-			}
-		}
-		.Yaml => {
-			if c == 35 && IsYamlCommentStart(bytes, pos) {
-				return Token{ kind: .Comment; start: pos; end: ScanLineComment(bytes, pos + 1) }
+	// 2. Identifiers, keywords, built-in types, and Lin/Rust raw/byte string prefixes (`b"..."`, `r"..."`, `r#"..."#`).
+	if (cls & CHAR_IDENT_START) != 0 {
+		if (c == 98 || c == 114) && pos + 1 < n {
+			let next = bytes[pos + 1]
+			if next == 34 || next == 35 {
+				match lang {
+					.Lin => {
+						if next == 34 {
+							return Token{
+								kind: .String
+								start: pos
+								end: ScanQuoted(bytes, pos + 1, 34, c == 98, false)
+							}
+						}
+					}
+					.Rust => {
+						if c == 114 {
+							let rawEnd = ScanRustRawString(bytes, pos)
+							if rawEnd > pos {
+								return Token{ kind: .String; start: pos; end: rawEnd }
+							}
+						} else if next == 34 {
+							return Token{
+								kind: .String
+								start: pos
+								end: ScanQuoted(bytes, pos + 1, 34, true, false)
+							}
+						}
+					}
+					_ => {}
+				}
 			}
 		}
-		.Bash => {
-			if c == 35 && IsBashCommentStart(bytes, pos) {
-				return Token{ kind: .Comment; start: pos; end: ScanLineComment(bytes, pos + 1) }
+		var endPos = pos + 1
+		match lang {
+			.Yaml => endPos = ScanIdentEndSlow(lang, bytes, pos)
+			.Ts => endPos = ScanIdentEndSlow(lang, bytes, pos)
+			_ => {
+				for endPos < n && (ASCII_CLASS[bytes[endPos] as I64] & CHAR_IDENT_CONT) != 0 {
+					endPos += 1
+				}
 			}
 		}
-		.Sql => {
-			if c == 45 && pos + 1 < n && bytes[pos + 1] == 45 {
-				return Token{ kind: .Comment; start: pos; end: ScanLineComment(bytes, pos + 2) }
-			}
-			if c == 47 && pos + 1 < n && bytes[pos + 1] == 42 {
-				return Token{ kind: .Comment; start: pos; end: ScanBlockComment(bytes, pos, false) }
-			}
-		}
-		_ => {}
+		let kind = ClassifyWord(lang, bytes, pos, endPos)
+		return Token{ kind: kind; start: pos; end: endPos }
 	}
 
-	// 3. Raw / byte string prefixes (`b"..."`, `r"..."`, `r#"..."#`).
-	match lang {
-		.Lin => {
-			if (c == 98 || c == 114) && pos + 1 < n && bytes[pos + 1] == 34 {
-				let allowEsc = c == 98
-				return Token{
-					kind: .String
-					start: pos
-					end: ScanQuoted(bytes, pos + 1, 34, allowEsc, false)
-				}
-			}
+	// 3. Punctuation (single-byte fast path; `::` and `..` are operators).
+	if (cls & CHAR_PUNCT) != 0 {
+		if (c == 58 || c == 46) && pos + 1 < n && bytes[pos + 1] == c {
+			return Token{ kind: .Operator; start: pos; end: pos + 2 }
 		}
-		.Rust => {
-			if c == 114 {
-				let rawEnd = ScanRustRawString(bytes, pos)
-				if rawEnd > pos {
-					return Token{ kind: .String; start: pos; end: rawEnd }
-				}
-			}
-			if c == 98 && pos + 1 < n && bytes[pos + 1] == 34 {
-				return Token{
-					kind: .String
-					start: pos
-					end: ScanQuoted(bytes, pos + 1, 34, true, false)
-				}
-			}
-		}
-		_ => {}
+		return Token{ kind: .Punct; start: pos; end: pos + 1 }
 	}
 
-	// 4. Strings and character literals.
+	// 4. Numbers.
+	if (cls & CHAR_DIGIT) != 0 {
+		return Token{ kind: .Number; start: pos; end: ScanNumber(bytes, pos) }
+	}
+
+	// 5. Strings and character literals.
 	if c == 34 {
 		let isTriple = match lang {
 			.Python => pos + 2 < n && bytes[pos + 1] == 34 && bytes[pos + 2] == 34
@@ -486,93 +523,183 @@ fun ScanNextToken(lang: Lang, bytes: Slice[U8], pos: I64) -> Token {
 		}
 	}
 
-	// 5. Bash variables (`$VAR`, `${VAR}`).
-	match lang {
-		.Bash => {
-			if c == 36 && pos + 1 < n {
-				if bytes[pos + 1] == 123 {
-					var i = pos + 2
-					for i < n && bytes[i] != 125 && bytes[i] != 10 {
-						i += 1
-					}
-					if i < n && bytes[i] == 125 {
-						i += 1
-					}
-					return Token{ kind: .Ident; start: pos; end: i }
+	// 6. Comments and operators.
+	if c == 47 && pos + 1 < n {
+		let next = bytes[pos + 1]
+		if IsLineLang(lang) {
+			if next == 47 {
+				return Token{ kind: .Comment; start: pos; end: ScanLineComment(bytes, pos + 2) }
+			}
+			if next == 42 {
+				let nested = match lang {
+					.Lin => true
+					.Rust => true
+					_ => false
 				}
-				if IsIdentStart(bytes[pos + 1]) || IsDigit(bytes[pos + 1]) {
-					var i = pos + 2
-					for i < n && (ClassOf(bytes[i]) & CHAR_IDENT_CONT) != 0 {
-						i += 1
-					}
-					return Token{ kind: .Ident; start: pos; end: i }
+				return Token{
+					kind: .Comment
+					start: pos
+					end: ScanBlockComment(bytes, pos, nested)
 				}
 			}
+		} else {
+			match lang {
+				.Sql => {
+					if next == 42 {
+						return Token{ kind: .Comment; start: pos; end: ScanBlockComment(bytes, pos, false) }
+					}
+				}
+				_ => {}
+			}
 		}
-		_ => {}
+	}
+	if c == 35 {
+		match lang {
+			.Python => return Token{ kind: .Comment; start: pos; end: ScanLineComment(bytes, pos + 1) }
+			.Toml => return Token{ kind: .Comment; start: pos; end: ScanLineComment(bytes, pos + 1) }
+			.Yaml => {
+				if IsYamlCommentStart(bytes, pos) {
+					return Token{ kind: .Comment; start: pos; end: ScanLineComment(bytes, pos + 1) }
+				}
+			}
+			.Bash => {
+				if IsBashCommentStart(bytes, pos) {
+					return Token{ kind: .Comment; start: pos; end: ScanLineComment(bytes, pos + 1) }
+				}
+			}
+			_ => {}
+		}
+	}
+	if c == 45 && pos + 1 < n {
+		let next = bytes[pos + 1]
+		if IsDigit(next) {
+			match lang {
+				.Json => return Token{ kind: .Number; start: pos; end: ScanNumber(bytes, pos) }
+				.Toml => return Token{ kind: .Number; start: pos; end: ScanNumber(bytes, pos) }
+				_ => {}
+			}
+		}
+		if next == 45 {
+			match lang {
+				.Sql => return Token{ kind: .Comment; start: pos; end: ScanLineComment(bytes, pos + 2) }
+				_ => {}
+			}
+		}
 	}
 
-	// 6. Numbers (including JSON negative numbers).
-	if IsDigit(c) {
-		return Token{ kind: .Number; start: pos; end: ScanNumber(bytes, pos) }
-	}
-	if c == 45 && pos + 1 < n && IsDigit(bytes[pos + 1]) {
+	// 7. `$` for Bash variables (`$VAR`, `${VAR}`) and TypeScript identifiers.
+	if c == 36 {
 		match lang {
-			.Json => return Token{ kind: .Number; start: pos; end: ScanNumber(bytes, pos) }
-			.Toml => return Token{ kind: .Number; start: pos; end: ScanNumber(bytes, pos) }
+			.Bash => {
+				if pos + 1 < n {
+					if bytes[pos + 1] == 123 {
+						var i = pos + 2
+						for i < n && bytes[i] != 125 && bytes[i] != 10 {
+							i += 1
+						}
+						if i < n && bytes[i] == 125 {
+							i += 1
+						}
+						return Token{ kind: .Ident; start: pos; end: i }
+					}
+					if IsIdentStart(bytes[pos + 1]) || IsDigit(bytes[pos + 1]) {
+						var i = pos + 2
+						for i < n && (ASCII_CLASS[bytes[i] as I64] & CHAR_IDENT_CONT) != 0 {
+							i += 1
+						}
+						return Token{ kind: .Ident; start: pos; end: i }
+					}
+				}
+			}
+			.Ts => {
+				let endPos = ScanIdentEndSlow(lang, bytes, pos)
+				let kind = ClassifyTs(bytes, pos, endPos)
+				return Token{ kind: kind; start: pos; end: endPos }
+			}
 			_ => {}
 		}
 	}
 
-	// 7. Identifiers, keywords, and built-in types.
-	if IsIdentStart(c) ||
-			(match lang {
-			.Ts => c == 36
-			_ => false
-		}) {
-		var i = pos + 1
-		for i < n && IsIdentCont(bytes[i], lang) {
-			i += 1
-		}
-		let kind = ClassifyWord(lang, bytes, pos, i)
-		return Token{ kind: kind; start: pos; end: i }
-	}
-
-	// 8. Punctuation and operators.
-	let cls = ClassOf(c)
-	if (cls & CHAR_PUNCT) != 0 {
-		// Treat `::` and `..` as operators when doubled in code languages.
-		if (c == 58 || c == 46) && pos + 1 < n && bytes[pos + 1] == c {
-			return Token{ kind: .Operator; start: pos; end: pos + 2 }
-		}
-		return Token{ kind: .Punct; start: pos; end: pos + 1 }
-	}
 	if (cls & CHAR_OP) != 0 {
 		return Token{ kind: .Operator; start: pos; end: ScanOperator(bytes, pos) }
 	}
 
-	// 9. Fallback single byte (strictly advances `pos` by 1).
+	// 8. Fallback single byte (strictly advances `pos` by 1).
 	Token{ kind: .Plain; start: pos; end: pos + 1 }
+}
+
+/// Tokenizes `src` into contiguous half-open byte-span tokens `[start, end)`, enforcing `limits`.
+pub fun TokenizeWithLimits(lang: String, src: String, limits: HighlightLimits) -> List[Token] ! HighlightError {
+	let bytes = src.Bytes()
+	if let .Some(err) = CheckLimit(bytes.Len(), limits) {
+		return .Err(err)
+	}
+	let n = bytes.Len()
+	if n == 0 {
+		return .Ok(List[Token].New())
+	}
+	let out = List[Token].WithCapacity(n / 3 + 8)
+	_ = try TokenizeIntoWithLimits(lang, src, limits, out)
+	.Ok(out)
+}
+
+/// Appends contiguous half-open byte-span tokens for `src` directly into `dst`, enforcing `limits`
+/// and returning the number of tokens appended. Leaves `dst` unchanged on error.
+pub fun TokenizeIntoWithLimits(
+	lang: String,
+	src: String,
+	limits: HighlightLimits,
+	dst: List[Token],
+) -> I64 ! HighlightError {
+	let bytes = src.Bytes()
+	if let .Some(err) = CheckLimit(bytes.Len(), limits) {
+		return .Err(err)
+	}
+	let n = bytes.Len()
+	if n == 0 {
+		return .Ok(0)
+	}
+	let normLang = ParseLang(lang.Bytes())
+	let startLen = dst.Len()
+	match normLang {
+		.Plain => {
+			dst.Push(Token{ kind: .Plain; start: 0; end: n })
+			return .Ok(1)
+		}
+		_ => {}
+	}
+	dst.Reserve(n / 3 + 8)
+	var pos = 0
+	for pos < n {
+		let c = bytes[pos]
+		let cls = ASCII_CLASS[c as I64]
+		if (cls & CHAR_SPACE) != 0 {
+			var end = pos + 1
+			for end < n && (ASCII_CLASS[bytes[end] as I64] & CHAR_SPACE) != 0 {
+				end += 1
+			}
+			dst.Push(Token{ kind: .Plain; start: pos; end: end })
+			pos = end
+		} else if (cls & CHAR_PUNCT) != 0 && !((c == 58 || c == 46) && pos + 1 < n && bytes[pos + 1] == c) {
+			dst.Push(Token{ kind: .Punct; start: pos; end: pos + 1 })
+			pos += 1
+		} else {
+			let tok = ScanNextToken(normLang, bytes, pos)
+			dst.Push(tok)
+			pos = tok.end
+		}
+	}
+	.Ok(dst.Len() - startLen)
+}
+
+/// Appends contiguous half-open byte-span tokens for `src` directly into `dst`, returning the number of tokens appended.
+/// Enforces the default `HighlightLimits.maxBytes` cap and leaves `dst` unchanged on error.
+pub fun TokenizeInto(lang: String, src: String, dst: List[Token]) -> I64 ! HighlightError {
+	TokenizeIntoWithLimits(lang, src, HighlightLimits{}, dst)
 }
 
 /// Tokenizes `src` into contiguous half-open byte-span tokens `[start, end)`.
 /// Enforces the default `HighlightLimits.maxBytes` cap.
 pub fun Tokenize(lang: String, src: String) -> List[Token] ! HighlightError {
-	let bytes = src.Bytes()
-	if let .Some(err) = CheckLimit(bytes.Len(), HighlightLimits{}) {
-		return .Err(err)
-	}
-	let normLang = ParseLang(lang.Bytes())
-	let n = bytes.Len()
-	if n == 0 {
-		return .Ok(List[Token].New())
-	}
-	let out = List[Token].WithCapacity(n / 4 + 4)
-	var pos = 0
-	for pos < n {
-		let tok = ScanNextToken(normLang, bytes, pos)
-		out.Push(tok)
-		pos = tok.end
-	}
-	.Ok(out)
+	TokenizeWithLimits(lang, src, HighlightLimits{})
 }

@@ -77,3 +77,48 @@ fun BenchHighlightPython2KB(b: ^testing.Bench) {
 	b.SetBytes(sample.Bytes().Len())
 	b.Iter { => b.Keep(HighlightHtml("python", sample, opts)) }
 }
+
+@Bench
+fun BenchTokenizeIntoLin2KB(b: ^testing.Bench) {
+	let unit = """
+		pub fun Sum(xs: Slice[I64]) -> I64 {
+			// single-pass loop
+			var total: I64 = 0
+			let tag = "ok"
+			var i = 0
+			for i < xs.Len() {
+				total += xs[i]
+				i += 1
+			}
+			total
+		}
+
+		"""
+	let sample = BuildSample(unit, 2048)
+	let dst = List[Token].WithCapacity(sample.Bytes().Len())
+	b.SetBytes(sample.Bytes().Len())
+	b.Iter { =>
+		dst.Clear()
+		b.Keep(TokenizeInto("lin", sample, dst))
+	}
+}
+
+@Bench
+fun BenchHighlightHtmlIntoLin2KB(b: ^testing.Bench) {
+	let unit = """
+		pub fun Render(name: String, count: I64) -> String {
+			/* nested /* block */ comment */
+			if count >= 10 { return "<tag>" + name }
+			"empty"
+		}
+
+		"""
+	let sample = BuildSample(unit, 2048)
+	let opts = HighlightOptions{ theme: .LinCyanLight; lineNumbers: false }
+	let dst = List[U8].WithCapacity(sample.Bytes().Len() * 10)
+	b.SetBytes(sample.Bytes().Len())
+	b.Iter { =>
+		dst.Clear()
+		b.Keep(HighlightHtmlInto("lin", sample, opts, dst))
+	}
+}

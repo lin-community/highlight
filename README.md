@@ -52,8 +52,15 @@ pub enum HighlightErrorKind { InvalidConfig; LimitExceeded }
 pub struct HighlightError { pub kind: HighlightErrorKind; pub message: String }
 
 pub fun Tokenize(lang: String, src: String) -> List[Token] ! HighlightError
+pub fun TokenizeWithLimits(lang: String, src: String, limits: HighlightLimits) -> List[Token] ! HighlightError
+pub fun TokenizeInto(lang: String, src: String, dst: List[Token]) -> I64 ! HighlightError
+pub fun TokenizeIntoWithLimits(lang: String, src: String, limits: HighlightLimits, dst: List[Token]) -> I64 ! HighlightError
 pub fun HighlightHtml(lang: String, src: String, opts: HighlightOptions) -> String ! HighlightError
+pub fun HighlightHtmlInto(lang: String, src: String, opts: HighlightOptions, dst: List[U8]) -> I64 ! HighlightError
 pub fun HighlightAnsi(lang: String, src: String, noColor: Bool) -> String ! HighlightError
+pub fun HighlightAnsiWithLimits(lang: String, src: String, noColor: Bool, limits: HighlightLimits) -> String ! HighlightError
+pub fun HighlightAnsiInto(lang: String, src: String, noColor: Bool, dst: List[U8]) -> I64 ! HighlightError
+pub fun HighlightAnsiWithLimitsInto(lang: String, src: String, noColor: Bool, limits: HighlightLimits, dst: List[U8]) -> I64 ! HighlightError
 pub fun ThemeCss(theme: HighlightTheme) -> String
 ```
 
@@ -88,22 +95,37 @@ pub fun ThemeCss(theme: HighlightTheme) -> String
 
 Unknown or empty language tags fall back to `Plain` so callers (e.g. Markdown/SSG pipelines) still receive properly escaped HTML.
 
-## Performance Baselines
+## Performance & Benchmarks
 
-Measured with `lin bench . --samples 5 --time 200ms` (`Lin 0.20.2`, `aarch64-macos`, `warmup=50ms`):
+`0.2.2` optimizes scanning and rendering while remaining **100% pure Lin with zero `unsafe`**:
+- **O(1) Packed-`U64` Keyword/Type Classifiers**: Packs 2–8 byte words into a single `U64` `match` across all 10 languages (with 256-entry `ASCII_LOWER_LUT` for case-insensitive SQL/YAML).
+- **256-Byte `ASCII_CLASS` + Outer Fast Paths**: Eliminates `>= 128` branches, dispatches whitespace/identifiers/punctuation byte-first, and uses safe `core.simd.U8x16.LoadSlice` + 256-byte `HTML_ESC_LUT` for HTML escaping and a 4 KiB stack `StageBuf` for zero-`unsafe` batched output.
+- **Zero-Alloc `*Into` APIs**: `TokenizeInto`, `HighlightHtmlInto`, and `HighlightAnsiInto` reuse caller buffers (`0 B / 0 allocs/op`).
 
-| Benchmark | Median | Mean | Throughput | B/op | allocs/op |
+Measured on Apple M6 (`Lin 0.22.0-rc.1 --opt speed`, `lin bench --opt speed --samples 5 --time 200ms`):
+
+| Benchmark | `highlight 0.2.1` | `highlight 0.2.2` | Speedup | B/op | allocs/op |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| `BenchTokenizeLin2KB` | 532.9 us | 538.1 us | 3.8 MB/s | 87.5 KB | 4 |
-| `BenchHighlightHtmlLin` | 998.1 us | 1.1 ms | 2.0 MB/s | 38.8 KB | 4 |
-| `BenchHighlightAnsiJson` | 1.2 ms | 1.3 ms | 1.6 MB/s | 43.2 KB | 5 |
-| `BenchHighlightPython2KB` | 1.2 ms | 1.3 ms | 1.6 MB/s | 39.6 KB | 4 |
+| `BenchTokenizeLin2KB` | 88.7 us (22.8 MB/s) | **42.1 us (48.0 MB/s)** | **2.11x** | 50.2 KB | 3 |
+| `BenchTokenizeIntoLin2KB` | — | **39.6 us (51.1 MB/s)** | **2.24x** | **0 B** | **0** |
+| `BenchHighlightHtmlLin` | 133.8 us (15.0 MB/s) | **44.9 us (44.6 MB/s)** | **2.98x** | 38.8 KB | 4 |
+| `BenchHighlightHtmlIntoLin2KB` | — | **41.0 us (48.8 MB/s)** | **3.26x** | **0 B** | **0** |
+| `BenchHighlightAnsiJson` | 94.0 us (20.9 MB/s) | **47.2 us (41.6 MB/s)** | **1.99x** | 43.2 KB | 5 |
+| `BenchHighlightPython2KB` (`lineNumbers`) | 138.7 us (14.4 MB/s) | **50.8 us (39.2 MB/s)** | **2.73x** | 39.6 KB | 4 |
+
+256 KiB cross-language comparison (Apple M6, 0-byte diff vs `0.2.1`):
+
+| Workload (256 KiB) | `highlight 0.2.1` | `highlight 0.2.2` (`*Into`) | Speedup | Competitor |
+| :--- | ---: | ---: | ---: | :--- |
+| Python HTML (`lineNumbers`) | 16.19 ms (15.4 MB/s) | **5.40 ms (46.3 MB/s)** | **3.00x** | Python Pygments: 203.2 ms (1.23 MB/s) — **37.6x faster** |
+| Lin Tokenize (`TokenizeInto`) | 8.82 ms (28.4 MB/s) | **3.98 ms (62.9 MB/s)** | **2.22x** | Go `1.27.5` `go/scanner` (Go): 1.18 ms (212.8 MB/s) |
+| Lin HTML (`HighlightHtmlInto`) | 19.08 ms (13.1 MB/s) | **6.21 ms (40.3 MB/s)** | **3.07x** | Go `1.27.5` `go/scanner`+HTML: 1.56 ms (160.8 MB/s) |
+| Lin ANSI (`HighlightAnsiInto`) | 14.58 ms (17.2 MB/s) | **5.16 ms (48.5 MB/s)** | **2.82x** | — |
 
 ## Known Limitations
 
 - Lexical highlighting only (no TextMate grammars or Tree-sitter AST semantic highlighting).
 - Template interpolation inside TypeScript `` `${...}` `` and Bash `"..."` double-quoted strings is tokenized as part of the enclosing string literal rather than recursively re-lexed.
-- `Tokenize` and `HighlightAnsi` use the default `HighlightLimits{ maxBytes: 1048576 }` cap; custom limits are currently configurable via `HighlightOptions.limits` on `HighlightHtml`.
 
 ## Verification
 
