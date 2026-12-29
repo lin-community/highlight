@@ -1,5 +1,7 @@
 # highlight
 
+[English](README.md) | 简体中文
+
 零依赖纯 Lin 单遍词法语法高亮库，支持 10 种常用语言，内置 XSS 安全 HTML 渲染（`Lin Cyan Editorial` 亮/暗双 CSS 主题）与 24-bit ANSI 终端高亮输出。
 
 ## 特性
@@ -9,7 +11,7 @@
 - **内置 `Lin Cyan Editorial` 双主题 CSS**：提供 `HighlightTheme.LinCyanLight`（`#0EA5E9` / `#06B6D4`，底色 `#FFFFFF` / `#F8FAFC`）与 `HighlightTheme.LinCyanDark`（`#38BDF8` / `#22D3EE`，底色 `#0F172A` / `#0B1220`）。
 - **24-bit ANSI 终端渲染**：输出 `\x1b[38;2;R;G;Bm...\x1b[0m` 真彩色转义序列；当 `noColor: true` 时原样返回输入且保证零 `\x1b[` 字节。
 - **硬上限保护**：在分词与渲染前强制校验 `HighlightLimits.maxBytes`（默认 `1048576` = 1 MiB）。
-- **纯 Lin 实现**：零第三方依赖、零 `unsafe`、零 FFI，兼容 [Lin](https://github.com/linlang-dev/lin) `>= 0.21.0`。
+- **纯 Lin 实现**：零第三方依赖、零 `unsafe`、零 FFI，兼容 [Lin](https://github.com/linlang-dev/lin) `>= 0.22.0`。
 
 ## 快速上手
 

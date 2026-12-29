@@ -1,5 +1,7 @@
 # highlight
 
+English | [简体中文](README.zh-CN.md)
+
 Zero-dependency pure-Lin single-pass lexical syntax highlighter for 10 languages, featuring XSS-safe HTML output (`Lin Cyan Editorial` light/dark CSS themes) and 24-bit ANSI terminal output.
 
 ## Features
@@ -9,7 +11,7 @@ Zero-dependency pure-Lin single-pass lexical syntax highlighter for 10 languages
 - **Built-in `Lin Cyan Editorial` CSS themes**: `HighlightTheme.LinCyanLight` (`#0EA5E9` / `#06B6D4` on `#FFFFFF` / `#F8FAFC`) and `HighlightTheme.LinCyanDark` (`#38BDF8` / `#22D3EE` on `#0F172A` / `#0B1220`).
 - **24-bit ANSI renderer**: Emits truecolor `\x1b[38;2;R;G;Bm...\x1b[0m` sequences; setting `noColor: true` returns the exact input with zero `\x1b[` escapes.
 - **Hard byte budget**: `HighlightLimits.maxBytes` (default `1048576` = 1 MiB) is enforced before tokenization or rendering.
-- **Pure Lin**: Zero dependencies, zero `unsafe`, zero FFI; built for [Lin](https://github.com/linlang-dev/lin) `>= 0.21.0`.
+- **Pure Lin**: Zero dependencies, zero `unsafe`, zero FFI; built for [Lin](https://github.com/linlang-dev/lin) `>= 0.22.0`.
 
 ## Quick Start
 
