@@ -1,0 +1,391 @@
+//! HTML escape LUT, theme stylesheets, ANSI palette, and stack-staged writer for `highlight`.
+
+import core.simd
+
+// 256-entry HTML escape lookup table: 0 = safe, 1 = `&`, 2 = `<`, 3 = `>`, 4 = `"`, 5 = `'`.
+const HTML_ESC_LUT: Slice[U8] = [
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 4, 0, 0, 0, 1, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 3, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+@Inline
+fun HtmlOpenTag(kind: TokenKind) -> Slice[U8] {
+	match kind {
+		.Keyword => b"<span class=\"hl-kw\">"
+		.Type => b"<span class=\"hl-ty\">"
+		.String => b"<span class=\"hl-str\">"
+		.Number => b"<span class=\"hl-num\">"
+		.Comment => b"<span class=\"hl-com\">"
+		.Operator => b"<span class=\"hl-op\">"
+		.Ident => b"<span class=\"hl-id\">"
+		.Punct => b"<span class=\"hl-punc\">"
+		.Plain => b""
+	}
+}
+
+/// Returns `true` when the lexer guarantees a token of `kind` in `lang` can NEVER contain
+/// any HTML-significant byte (`&`, `<`, `>`, `"`, `'`) or `\n`.
+@Inline
+@NoGC
+fun TokenIsHtmlSafeSingleLine(kind: TokenKind, lang: Lang) -> Bool {
+	match kind {
+		.Keyword => true
+		.Type => true
+		.Number => true
+		.Ident => match lang {
+			// SQL double-quoted identifiers (`"..."`) and Bash `${...}` can contain arbitrary bytes.
+			.Sql => false
+			.Bash => false
+			_ => true
+		}
+		_ => false
+	}
+}
+
+@Inline
+fun AnsiPrefix(kind: TokenKind) -> Slice[U8] {
+	// 24-bit ANSI colors derived from `Lin Cyan Editorial` MidnightDark palette.
+	match kind {
+		.Keyword => b"\x1b[38;2;56;189;248m"
+		.Type => b"\x1b[38;2;34;211;238m"
+		.String => b"\x1b[38;2;52;211;153m"
+		.Number => b"\x1b[38;2;251;191;36m"
+		.Comment => b"\x1b[38;2;148;163;184m"
+		.Operator => b"\x1b[38;2;251;113;133m"
+		.Punct => b"\x1b[38;2;203;213;225m"
+		.Ident => b""
+		.Plain => b""
+	}
+}
+
+/// Returns the CSS stylesheet for the selected `Lin Cyan Editorial` theme.
+pub fun ThemeCss(theme: HighlightTheme) -> String {
+	match theme {
+		.LinCyanLight => """
+			.hl.hl-light{background:#FFFFFF;color:#0F172A;border:1px solid #E2E8F0;border-radius:10px;padding:16px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;line-height:1.45;margin:0}
+			.hl.hl-light code{background:transparent;font-family:inherit}
+			.hl.hl-light .hl-ln{display:inline-block;min-width:2.5em;padding-right:16px;text-align:right;color:#64748B;font-variant-numeric:tabular-nums;user-select:none}
+			.hl.hl-light .hl-kw{color:#0EA5E9;font-weight:600}
+			.hl.hl-light .hl-ty{color:#06B6D4}
+			.hl.hl-light .hl-str{color:#10B981}
+			.hl.hl-light .hl-num{color:#F59E0B}
+			.hl.hl-light .hl-com{color:#64748B;font-style:italic}
+			.hl.hl-light .hl-op{color:#F43F5E}
+			.hl.hl-light .hl-id{color:#0F172A}
+			.hl.hl-light .hl-punc{color:#64748B}
+			.hl-surface{background:#F8FAFC;padding:16px;border-radius:10px}
+
+			"""
+		.LinCyanDark => """
+			.hl.hl-dark{background:#0F172A;color:#F1F5F9;border:1px solid #1E293B;border-radius:10px;padding:16px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;line-height:1.45;margin:0}
+			.hl.hl-dark code{background:transparent;font-family:inherit}
+			.hl.hl-dark .hl-ln{display:inline-block;min-width:2.5em;padding-right:16px;text-align:right;color:#94A3B8;font-variant-numeric:tabular-nums;user-select:none}
+			.hl.hl-dark .hl-kw{color:#38BDF8;font-weight:600}
+			.hl.hl-dark .hl-ty{color:#22D3EE}
+			.hl.hl-dark .hl-str{color:#34D399}
+			.hl.hl-dark .hl-num{color:#FBBF24}
+			.hl.hl-dark .hl-com{color:#94A3B8;font-style:italic}
+			.hl.hl-dark .hl-op{color:#FB7185}
+			.hl.hl-dark .hl-id{color:#F1F5F9}
+			.hl.hl-dark .hl-punc{color:#94A3B8}
+			.hl-surface{background:#0B1220;padding:16px;border-radius:10px}
+
+			"""
+	}
+}
+
+const STAGE_CAP: I64 = 4096
+
+// Safe 4 KiB stack staging buffer to coalesce short HTML/ANSI writes and avoid per-token `List.AppendSlice` overhead.
+struct StageBuf {
+	buf: Array[U8, 4096]
+	len: I64
+}
+
+def StageBuf {
+	@Inline
+	@NoGC
+	fun New() -> StageBuf {
+		StageBuf{ buf: Array[U8, 4096].Zero(); len: 0 }
+	}
+
+	@Inline
+	fun Flush(var self, dst: List[U8]) {
+		if self.len > 0 {
+			dst.AppendSlice(self.buf.AsSlice()[0..self.len])
+			self.len = 0
+		}
+	}
+
+	@Inline
+	fun PushByte(var self, dst: List[U8], b: U8) {
+		if self.len >= STAGE_CAP {
+			dst.AppendSlice(self.buf.AsSlice())
+			self.len = 0
+		}
+		self.buf[self.len] = b
+		self.len += 1
+	}
+
+	@Inline
+	fun PushSlice(var self, dst: List[U8], s: Slice[U8]) {
+		let n = s.Len()
+		if n == 0 {
+			return
+		}
+		if n > 256 {
+			if self.len > 0 {
+				dst.AppendSlice(self.buf.AsSlice()[0..self.len])
+				self.len = 0
+			}
+			dst.AppendSlice(s)
+			return
+		}
+		if self.len + n > STAGE_CAP {
+			dst.AppendSlice(self.buf.AsSlice()[0..self.len])
+			self.len = 0
+		}
+		var i = 0
+		let base = self.len
+		for i < n {
+			self.buf[base + i] = s[i]
+			i += 1
+		}
+		self.len = base + n
+	}
+
+	@Inline
+	fun PushSpanHead(var self, dst: List[U8]) {
+		if self.len + 24 > STAGE_CAP {
+			dst.AppendSlice(self.buf.AsSlice()[0..self.len])
+			self.len = 0
+		}
+		let b = self.len
+		self.buf[b] = b'<'
+		self.buf[b + 1] = b's'
+		self.buf[b + 2] = b'p'
+		self.buf[b + 3] = b'a'
+		self.buf[b + 4] = b'n'
+		self.buf[b + 5] = b' '
+		self.buf[b + 6] = b'c'
+		self.buf[b + 7] = b'l'
+		self.buf[b + 8] = b'a'
+		self.buf[b + 9] = b's'
+		self.buf[b + 10] = b's'
+		self.buf[b + 11] = b'='
+		self.buf[b + 12] = b'"'
+		self.buf[b + 13] = b'h'
+		self.buf[b + 14] = b'l'
+		self.buf[b + 15] = b'-'
+		self.len = b + 16
+	}
+
+	@Inline
+	fun PushHtmlOpenTag(var self, dst: List[U8], kind: TokenKind) {
+		self.PushSpanHead(dst)
+		let b = self.len
+		match kind {
+			.Keyword => {
+				self.buf[b] = b'k'
+				self.buf[b + 1] = b'w'
+				self.buf[b + 2] = b'"'
+				self.buf[b + 3] = b'>'
+				self.len = b + 4
+			}
+			.Type => {
+				self.buf[b] = b't'
+				self.buf[b + 1] = b'y'
+				self.buf[b + 2] = b'"'
+				self.buf[b + 3] = b'>'
+				self.len = b + 4
+			}
+			.String => {
+				self.buf[b] = b's'
+				self.buf[b + 1] = b't'
+				self.buf[b + 2] = b'r'
+				self.buf[b + 3] = b'"'
+				self.buf[b + 4] = b'>'
+				self.len = b + 5
+			}
+			.Number => {
+				self.buf[b] = b'n'
+				self.buf[b + 1] = b'u'
+				self.buf[b + 2] = b'm'
+				self.buf[b + 3] = b'"'
+				self.buf[b + 4] = b'>'
+				self.len = b + 5
+			}
+			.Comment => {
+				self.buf[b] = b'c'
+				self.buf[b + 1] = b'o'
+				self.buf[b + 2] = b'm'
+				self.buf[b + 3] = b'"'
+				self.buf[b + 4] = b'>'
+				self.len = b + 5
+			}
+			.Operator => {
+				self.buf[b] = b'o'
+				self.buf[b + 1] = b'p'
+				self.buf[b + 2] = b'"'
+				self.buf[b + 3] = b'>'
+				self.len = b + 4
+			}
+			.Ident => {
+				self.buf[b] = b'i'
+				self.buf[b + 1] = b'd'
+				self.buf[b + 2] = b'"'
+				self.buf[b + 3] = b'>'
+				self.len = b + 4
+			}
+			.Punct => {
+				self.buf[b] = b'p'
+				self.buf[b + 1] = b'u'
+				self.buf[b + 2] = b'n'
+				self.buf[b + 3] = b'c'
+				self.buf[b + 4] = b'"'
+				self.buf[b + 5] = b'>'
+				self.len = b + 6
+			}
+			.Plain => {
+				self.len = b - 16
+			}
+		}
+	}
+
+	@Inline
+	fun PushCloseSpan(var self, dst: List[U8]) {
+		if self.len + 7 > STAGE_CAP {
+			dst.AppendSlice(self.buf.AsSlice()[0..self.len])
+			self.len = 0
+		}
+		let base = self.len
+		self.buf[base] = b'<'
+		self.buf[base + 1] = b'/'
+		self.buf[base + 2] = b's'
+		self.buf[base + 3] = b'p'
+		self.buf[base + 4] = b'a'
+		self.buf[base + 5] = b'n'
+		self.buf[base + 6] = b'>'
+		self.len = base + 7
+	}
+
+	@Inline
+	fun PushAnsiReset(var self, dst: List[U8]) {
+		if self.len + 4 > STAGE_CAP {
+			dst.AppendSlice(self.buf.AsSlice()[0..self.len])
+			self.len = 0
+		}
+		let base = self.len
+		self.buf[base] = 0x1Bu8
+		self.buf[base + 1] = b'['
+		self.buf[base + 2] = b'0'
+		self.buf[base + 3] = b'm'
+		self.len = base + 4
+	}
+}
+
+fun StageHtmlEscapedSpan(var st: StageBuf, dst: List[U8], bytes: Slice[U8], start: I64, end: I64) {
+	var chunkStart = start
+	var i = start
+	// Safe SIMD fast-forward for longer spans (`>= 32` bytes: Plain fallback, comments, multiline strings).
+	if end - start >= 32 {
+		let vAmp = simd.U8x16.Splat(38u8)
+		let vLt = simd.U8x16.Splat(60u8)
+		let vGt = simd.U8x16.Splat(62u8)
+		let vQuot = simd.U8x16.Splat(34u8)
+		let vApos = simd.U8x16.Splat(39u8)
+		for i + 16 <= end {
+			let v = simd.U8x16.LoadSlice(bytes, i)
+			let mask = v.EqMask(vAmp) | v.EqMask(vLt) | v.EqMask(vGt) | v.EqMask(vQuot) | v.EqMask(vApos)
+			if mask == 0u32 {
+				i += 16
+			} else {
+				let chunkLimit = i + 16
+				for i < chunkLimit {
+					let esc = HTML_ESC_LUT[bytes[i] as I64]
+					if esc != 0u8 {
+						if i > chunkStart {
+							st.PushSlice(dst, bytes[chunkStart..i])
+						}
+						if esc == 1u8 {
+							st.PushSlice(dst, b"&amp;")
+						} else if esc == 2u8 {
+							st.PushSlice(dst, b"&lt;")
+						} else if esc == 3u8 {
+							st.PushSlice(dst, b"&gt;")
+						} else if esc == 4u8 {
+							st.PushSlice(dst, b"&quot;")
+						} else {
+							st.PushSlice(dst, b"&#39;")
+						}
+						i += 1
+						chunkStart = i
+					} else {
+						i += 1
+					}
+				}
+			}
+		}
+	}
+	for i < end {
+		let esc = HTML_ESC_LUT[bytes[i] as I64]
+		if esc != 0u8 {
+			if i > chunkStart {
+				st.PushSlice(dst, bytes[chunkStart..i])
+			}
+			if esc == 1u8 {
+				st.PushSlice(dst, b"&amp;")
+			} else if esc == 2u8 {
+				st.PushSlice(dst, b"&lt;")
+			} else if esc == 3u8 {
+				st.PushSlice(dst, b"&gt;")
+			} else if esc == 4u8 {
+				st.PushSlice(dst, b"&quot;")
+			} else {
+				st.PushSlice(dst, b"&#39;")
+			}
+			i += 1
+			chunkStart = i
+		} else {
+			i += 1
+		}
+	}
+	if chunkStart < end {
+		st.PushSlice(dst, bytes[chunkStart..end])
+	}
+}
+
+fun StageLineNumber(var st: StageBuf, dst: List[U8], line: I64) {
+	st.PushSpanHead(dst)
+	let b = st.len
+	st.buf[b] = b'l'
+	st.buf[b + 1] = b'n'
+	st.buf[b + 2] = b'"'
+	st.buf[b + 3] = b'>'
+	st.len = b + 4
+	var digits = Array[U8, 20].Zero()
+	var n = line
+	var count = 0
+	if n == 0 {
+		digits[0] = 48u8
+		count = 1
+	} else {
+		for n > 0 && count < 20 {
+			digits[count] = (48 + n % 10) as U8
+			n = n / 10
+			count += 1
+		}
+	}
+	var d = count - 1
+	for d >= 0 {
+		st.PushByte(dst, digits[d])
+		d -= 1
+	}
+	st.PushCloseSpan(dst)
+}

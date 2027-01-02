@@ -49,16 +49,19 @@ jobs:
         run: lin fmt --check .
 
       - name: Type check
-        run: lin check --deny-warnings .
+        run: lin check --deny-warnings --include-tests .
 
       - name: Run tests
         run: lin test --no-cache -v .
+
+      - name: Run optimized tests
+        run: lin test --no-cache --opt speed .
 
       - name: Run tests with race detector
         if: runner.os == 'Linux'
         run: lin test --no-cache --race -v .
 
-      - name: Pure-Lin boundary and hygiene scan
+      - name: Pure-Lin boundary, file-size, and hygiene scan
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -66,6 +69,14 @@ jobs:
             echo "non-test source violates pure-Lin boundary"
             exit 1
           fi
+          for f in src/*.lin; do
+            case "$f" in *_test.lin|*_bench_test.lin) continue ;; esac
+            lines=$(wc -l < "$f")
+            if [ "$lines" -gt 600 ]; then
+              echo "ERROR: $f exceeds 600 lines ($lines)"
+              exit 1
+            fi
+          done
           if grep -rnE '(/Use[r]s/|/ho[m]e/|mogu[d]/lin)' . --exclude-dir=.git --exclude-dir=.lin --exclude-dir=.github; then
             echo "forbidden local path or legacy repo URL detected"
             exit 1

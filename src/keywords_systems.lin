@@ -1,0 +1,222 @@
+//! Zero-allocation `@NoGC` packed-`U64` O(1) keyword and type classifiers for Lin, Rust, and Go.
+
+@NoGC
+fun ClassifyLin(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
+	match end - start {
+		2 => {
+			let w = Pack2(bytes, start)
+			match w {
+				0x6173u64 | 0x6966u64 | 0x696Eu64 => return .Keyword
+				0x4938u64 | 0x5538u64 => return .Type
+				_ => {}
+			}
+		}
+		3 => {
+			let w = Pack3(bytes, start)
+			match w {
+				0x626F78u64 | 0x666F72u64 | 0x66756Eu64 | 0x6C6574u64 | 0x707562u64 |
+					0x747279u64 | 0x766172u64 => return .Keyword
+				0x416E79u64 | 0x463332u64 | 0x463634u64 | 0x493136u64 | 0x493332u64 |
+					0x493634u64 | 0x4D6170u64 | 0x536574u64 | 0x553136u64 | 0x553332u64 |
+					0x553634u64 => return .Type
+				_ => {}
+			}
+		}
+		4 => {
+			let w = Pack4(bytes, start)
+			match w {
+				0x53656C66u64 | 0x656C7365u64 | 0x656E756Du64 | 0x696D706Cu64 | 0x6E756C6Cu64 |
+					0x73656C66u64 | 0x74657374u64 | 0x74727565u64 | 0x74797065u64 => return .Keyword
+				0x426F6F6Cu64 | 0x43686172u64 | 0x49313238u64 | 0x4C697374u64 | 0x55313238u64 | 0x556E6974u64 => return .Type
+				_ => {}
+			}
+		}
+		5 => {
+			let w = Pack5(bytes, start)
+			match w {
+				0x6173796E63u64 | 0x6177616974u64 | 0x627265616Bu64 | 0x6361746368u64 |
+					0x636F6E7374u64 | 0x6465666572u64 | 0x66616C7365u64 | 0x6D61746368u64 |
+					0x737061776Eu64 | 0x7472616974u64 | 0x7768657265u64 => return .Keyword
+				0x4172726179u64 | 0x4279746573u64 | 0x4E65766572u64 | 0x536C696365u64 => return .Type
+				_ => {}
+			}
+		}
+		6 => {
+			let w = Pack6(bytes, start)
+			match w {
+				0x65787465726Eu64 | 0x696D706F7274u64 | 0x6D6F64756C65u64 | 0x72657475726Eu64 |
+					0x737472756374u64 | 0x756E73616665u64 => return .Keyword
+				0x4F7074696F6Eu64 | 0x526573756C74u64 | 0x537472696E67u64 => return .Type
+				_ => {}
+			}
+		}
+		7 => {
+			let w = Pack7(bytes, start)
+			match w {
+				0x4368616E6E656Cu64 => return .Type
+				_ => {}
+			}
+		}
+		8 => {
+			let w = Pack8(bytes, start)
+			match w {
+				0x636F6E74696E7565u64 => return .Keyword
+				_ => {}
+			}
+		}
+		_ => {}
+	}
+	.Ident
+}
+
+@NoGC
+fun ClassifyRust(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
+	match end - start {
+		2 => {
+			let w = Pack2(bytes, start)
+			match w {
+				0x6173u64 | 0x666Eu64 | 0x6966u64 | 0x696Eu64 => return .Keyword
+				0x6938u64 | 0x7538u64 => return .Type
+				_ => {}
+			}
+		}
+		3 => {
+			let w = Pack3(bytes, start)
+			match w {
+				0x64796Eu64 | 0x666F72u64 | 0x6C6574u64 | 0x6D6F64u64 | 0x6D7574u64 |
+					0x707562u64 | 0x726566u64 | 0x757365u64 => return .Keyword
+				0x417263u64 | 0x426F78u64 | 0x566563u64 | 0x663332u64 | 0x663634u64 |
+					0x693136u64 | 0x693332u64 | 0x693634u64 | 0x737472u64 | 0x753136u64 |
+					0x753332u64 | 0x753634u64 => return .Type
+				_ => {}
+			}
+		}
+		4 => {
+			let w = Pack4(bytes, start)
+			match w {
+				0x53656C66u64 | 0x656C7365u64 | 0x656E756Du64 | 0x696D706Cu64 | 0x6C6F6F70u64 |
+					0x6D6F7665u64 | 0x73656C66u64 | 0x74727565u64 | 0x74797065u64 => return .Keyword
+				0x626F6F6Cu64 | 0x63686172u64 | 0x69313238u64 | 0x75313238u64 => return .Type
+				_ => {}
+			}
+		}
+		5 => {
+			let w = Pack5(bytes, start)
+			match w {
+				0x6173796E63u64 | 0x6177616974u64 | 0x627265616Bu64 | 0x636F6E7374u64 |
+					0x6372617465u64 | 0x66616C7365u64 | 0x6D61746368u64 | 0x7375706572u64 |
+					0x7472616974u64 | 0x7768657265u64 | 0x7768696C65u64 => return .Keyword
+				0x536C696365u64 | 0x6973697A65u64 | 0x7573697A65u64 => return .Type
+				_ => {}
+			}
+		}
+		6 => {
+			let w = Pack6(bytes, start)
+			match w {
+				0x65787465726Eu64 | 0x72657475726Eu64 | 0x737461746963u64 | 0x737472756374u64 |
+					0x756E73616665u64 => return .Keyword
+				0x4F7074696F6Eu64 | 0x526573756C74u64 | 0x537472696E67u64 => return .Type
+				_ => {}
+			}
+		}
+		7 => {
+			let w = Pack7(bytes, start)
+			match w {
+				0x486173684D6170u64 => return .Type
+				_ => {}
+			}
+		}
+		8 => {
+			let w = Pack8(bytes, start)
+			match w {
+				0x636F6E74696E7565u64 => return .Keyword
+				0x42547265654D6170u64 => return .Type
+				_ => {}
+			}
+		}
+		_ => {}
+	}
+	.Ident
+}
+
+@NoGC
+fun ClassifyGo(bytes: Slice[U8], start: I64, end: I64) -> TokenKind {
+	match end - start {
+		2 => {
+			let w = Pack2(bytes, start)
+			match w {
+				0x676Fu64 | 0x6966u64 => return .Keyword
+				_ => {}
+			}
+		}
+		3 => {
+			let w = Pack3(bytes, start)
+			match w {
+				0x666F72u64 | 0x6D6170u64 | 0x6E696Cu64 | 0x766172u64 => return .Keyword
+				0x616E79u64 | 0x696E74u64 => return .Type
+				_ => {}
+			}
+		}
+		4 => {
+			let w = Pack4(bytes, start)
+			match w {
+				0x63617365u64 | 0x6368616Eu64 | 0x656C7365u64 | 0x66756E63u64 | 0x676F746Fu64 |
+					0x696F7461u64 | 0x74727565u64 | 0x74797065u64 => return .Keyword
+				0x626F6F6Cu64 | 0x62797465u64 | 0x696E7438u64 | 0x72756E65u64 | 0x75696E74u64 => return .Type
+				_ => {}
+			}
+		}
+		5 => {
+			let w = Pack5(bytes, start)
+			match w {
+				0x627265616Bu64 | 0x636F6E7374u64 | 0x6465666572u64 | 0x66616C7365u64 | 0x72616E6765u64 => return .Keyword
+				0x6572726F72u64 | 0x696E743136u64 | 0x696E743332u64 | 0x696E743634u64 | 0x75696E7438u64 => return .Type
+				_ => {}
+			}
+		}
+		6 => {
+			let w = Pack6(bytes, start)
+			match w {
+				0x696D706F7274u64 | 0x72657475726Eu64 | 0x73656C656374u64 | 0x737472756374u64 |
+					0x737769746368u64 => return .Keyword
+				0x737472696E67u64 | 0x75696E743136u64 | 0x75696E743332u64 | 0x75696E743634u64 => return .Type
+				_ => {}
+			}
+		}
+		7 => {
+			let w = Pack7(bytes, start)
+			match w {
+				0x64656661756C74u64 | 0x7061636B616765u64 => return .Keyword
+				0x666C6F61743332u64 | 0x666C6F61743634u64 | 0x75696E74707472u64 => return .Type
+				_ => {}
+			}
+		}
+		8 => {
+			let w = Pack8(bytes, start)
+			match w {
+				0x636F6E74696E7565u64 => return .Keyword
+				_ => {}
+			}
+		}
+		9 => {
+			if SpanEq(bytes, start, end, b"interface") {
+				return .Keyword
+			}
+			if SpanEq(bytes, start, end, b"complex64") {
+				return .Type
+			}
+		}
+		10 => {
+			if SpanEq(bytes, start, end, b"complex128") {
+				return .Type
+			}
+		}
+		11 => {
+			if SpanEq(bytes, start, end, b"fallthrough") {
+				return .Keyword
+			}
+		}
+		_ => {}
+	}
+	.Ident
+}

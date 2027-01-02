@@ -1,6 +1,6 @@
 [package]
 name = "highlight"
-version = "0.2.3"
+version = "0.2.4"
 lin = ">=0.22.0"
 entry = "src"
 description = "Zero-dependency pure-Lin single-pass lexical syntax highlighter for 10 languages with XSS-safe HTML (light/dark CSS themes) and 24-bit ANSI output."
